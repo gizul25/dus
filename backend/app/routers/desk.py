@@ -10,7 +10,7 @@ from ..desk_tracking import (
     TimerProfileInput,
     TimerProfileRegistry,
     DeskStatusRepository,
-    UserStatusRepository
+    UserStatusRepository,
     DeskPosition
 )
 from ..check_in_out import CheckInOutSystem

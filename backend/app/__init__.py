@@ -11,12 +11,6 @@ from .routers import telemetry, desk, user, auth
 
 from .desk_reminder import reminder
 from .routers.admin import users as admin_users, desks as admin_desks
-from .ws import ws_app
-
-try:
-    from .ws import ws_app
-except ModuleNotFoundError:
-    ws_app = None
 
 logging.basicConfig(
     level=logging.INFO,
