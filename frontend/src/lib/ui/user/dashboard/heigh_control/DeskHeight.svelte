@@ -2,21 +2,20 @@
     import { Slider } from "#lib/components/ui/slider/index.js";
     import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 
+    let { currentHeight, targetHeight = $bindable() } = $props();
     const minHeight = 60;
     const maxHeight = 135;
-    const currentHeight = 75;
-    let targetHeight = $state(currentHeight);
 </script>
 
-<div class="flex flex-col gap-2">
+<div class="flex flex-col gap-4">
     <div class="flex justify-between">
         <div class="flex-1 text-center">
-            <p class="text-sm">Current</p>
-            <p class="tabular-nums text-2xl">{currentHeight} cm</p>
+            <p class="text-sm text-muted-foreground">Current</p>
+            <p class="tabular-nums text-2xl font-semibold">{currentHeight} cm</p>
         </div>
         <div class="flex-1 text-center">
-            <p class="text-sm">Target</p>
-            <p class="tabular-nums text-2xl">{targetHeight} cm</p>
+            <p class="text-sm text-muted-foreground">Target</p>
+            <p class="tabular-nums text-2xl font-semibold">{targetHeight} cm</p>
         </div>
     </div>
     <div class="px-4">

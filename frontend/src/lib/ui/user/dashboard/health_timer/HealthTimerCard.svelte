@@ -12,8 +12,10 @@
 			<Button onclick={() => true} variant="ghost" size="icon-sm" class="size-6 p-0"><RiSettings4Line /></Button>
 		</div>
 	</Card.Header>
-	<Card.Content class="flex justify-center">
+	<Card.Content class="flex flex-1 justify-center">
 		<Timer />
 	</Card.Content>
-	<Card.Footer />
+	<Card.Footer class="justify-center p-2">
+		<Button variant="outline" class="">+ 5 min</Button>
+	</Card.Footer>
 </Card.Root>

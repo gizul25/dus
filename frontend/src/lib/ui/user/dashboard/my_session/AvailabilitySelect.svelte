@@ -6,16 +6,15 @@
 		{ value: "online", label: "Online" },
 		{ value: "do-not-disturb", label: "Do not disturb" },
 		{ value: "away", label: "Away" },
-		{ value: "offline", label: "Offline" },
 	];
 
-	let value = $state("");
+	let value = $state("Online");
 
 </script>
 
-<Select.Root type="single">
- <Select.Trigger class="w-[180px]">
-  <Select.Value placeholder="Select a theme" />
+<Select.Root type="single" bind:value>
+ <Select.Trigger class="w-fit">
+  <Select.Value />
  </Select.Trigger>
  <Select.Content>
     {#each statuses as status (status.value)}

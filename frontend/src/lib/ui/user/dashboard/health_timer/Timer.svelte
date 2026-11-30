@@ -34,8 +34,4 @@
 			<Button variant="ghost" size="icon" class="font-bold">| |</Button>
 		</div>
 	</div>
-
-	
-	<Button variant="outline" class="">+ 5 min</Button>
-	
 </div>
