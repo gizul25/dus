@@ -96,7 +96,6 @@ def list_desk_stats(request: Request, timeframe: Timeframe = "today") -> list[De
     now = datetime.now(timezone.utc)
     cutoff = _timeframe_cutoff(timeframe)
 
-    # ── sessions: time used + unique users (per desk, in timeframe) ─────
     session_match: dict = {}
     if cutoff is not None:
         session_match["started_at"] = {"$gte": cutoff}
@@ -123,7 +122,6 @@ def list_desk_stats(request: Request, timeframe: Timeframe = "today") -> list[De
     ]
     sessions_agg = {row["_id"]: row for row in db.desk_sessions.aggregate(session_pipeline)}
 
-    # ── periods: environmental averages (per desk, in timeframe) ────────
     period_match: dict = {"ended_at": {"$ne": None}}
     if cutoff is not None:
         period_match["started_at"] = {"$gte": cutoff}
@@ -139,13 +137,11 @@ def list_desk_stats(request: Request, timeframe: Timeframe = "today") -> list[De
     ]
     period_agg = {row["_id"]: row for row in db.periods.aggregate(period_pipeline)}
 
-    # ── occupancy: right now (timeframe-independent) ────────────────────
     occupied_ids = {
         s["desk_id"]
         for s in db.desk_sessions.find({"finished_at": None}, {"desk_id": 1})
     }
 
-    # ── errors / warnings: within timeframe ─────────────────────────────
     err_match: dict = {"severity": "error", "context.desk_id": {"$exists": True}}
     warn_match: dict = {"severity": "warning", "context.desk_id": {"$exists": True}}
     if cutoff is not None:

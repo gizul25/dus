@@ -7,7 +7,6 @@ from pymongo import MongoClient
 mongo_client = MongoClient(os.environ["MONGODB_URL"])
 db = mongo_client[os.environ["DBNAME"]]
 
-# ── Reference timestamps ────────────────────────────────────────────────
 now = datetime.now(timezone.utc)
 today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
@@ -32,7 +31,6 @@ def days_ago(n: float) -> datetime:
     return now - timedelta(days=n)
 
 
-# ── Verify prerequisite users exist ────────────────────────────────────
 missing = [
     uid
     for uid in ("test-user", "admin-user")
@@ -41,18 +39,12 @@ missing = [
 if missing:
     raise SystemExit(f"Missing users: {missing}. Run seed_users.py first.")
 
-# ── Cleanup (only seed-owned data) ─────────────────────────────────────
 db["desk_sessions"].delete_many({"user_id": {"$in": ["test-user", "admin-user"]}})
 db["periods"].delete_many({"user_id": {"$in": ["test-user", "admin-user"]}})
 db["frontend_errors"].delete_many({"source": "manual"})
 db["desks"].delete_many({"_id": {"$in": [f"D-0{i}" for i in range(1, 6)]}})
-
-
-# ── Desks ──────────────────────────────────────────────────────────────
 db["desks"].insert_many([{"_id": f"D-0{i}", "name": f"D-0{i}"} for i in range(1, 6)])
 
-
-# ── Sessions + periods ─────────────────────────────────────────────────
 
 sessions: list[dict] = []
 periods: list[dict] = []
@@ -134,7 +126,6 @@ def add_session(
         )
 
 
-# ── Today: D-01 occupied by admin-user (4h so far) ─────────────────────
 add_session(
     user_id="admin-user",
     desk_id="D-01",

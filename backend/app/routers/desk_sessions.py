@@ -10,9 +10,6 @@ from ..desk_sessions import (
 
 router = APIRouter(prefix="/desk-sessions", tags=["desk-sessions"])
 
-
-# ------------------------------------------------------------------ reads
-
 @router.get("/", response_model=list[DeskSession],
             dependencies=[Depends(get_current_admin)])
 def list_sessions(request: Request, offset: int = 0, limit: int = 100):
@@ -45,9 +42,6 @@ def get_session(
         raise HTTPException(403, "Cannot view another user's session")
     return s
 
-
-# ------------------------------------------------------- check-in / out
-
 @router.post("/check-in", response_model=DeskSession, status_code=status.HTTP_201_CREATED)
 async def check_in(
     body: CheckInRequest, request: Request,
@@ -76,7 +70,6 @@ def check_out(
     try:
         return end_session(request.app.db, session_id, reason="checkout")
     except SessionFinished:
-        # end_session is idempotent, so a retry returns the existing doc
         return request.app.db.desk_sessions.find_one({"_id": session_id})
 
 
@@ -96,7 +89,6 @@ def check_out_desk(desk_id: str, request: Request):
     return [end_session(request.app.db, s["_id"], reason="checkout") for s in open_sessions]
 
 
-# ------------------------------------------------------------------ status
 
 @router.patch("/{session_id}/status", response_model=DeskSession)
 def update_status(

@@ -19,8 +19,6 @@ DEFAULT_TIMEOUT_NOTIFICATION_SECONDS = 30 * 60
 DEFAULT_TIMEOUT_ACTION_SECONDS = 60 * 60
 
 
-# ───────────────────────────────────────────────────────────── models
-
 
 class DeskSession(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
@@ -47,9 +45,6 @@ class StatusUpdateRequest(BaseModel):
     status: SessionStatus
 
 
-# ───────────────────────────────────────────────────────── exceptions
-
-
 class SessionNotFound(Exception):
     def __init__(self, session_id: str) -> None:
         super().__init__(f"Desk session {session_id} not found")
@@ -64,9 +59,6 @@ class SessionFinished(Exception):
 
 class SessionConflict(Exception):
     """Raised when a user tries to open a second session, or loses a race."""
-
-
-# ────────────────────────────────────────────────────────────── writes
 
 
 async def start_session(
@@ -184,18 +176,12 @@ def end_session(
     return updated
 
 
-# ─────────────────────────────────────────────────────────────── reads
-
-
 def get_open_session_for_user(db: Database, user_id: str) -> dict | None:
     return db.desk_sessions.find_one({"user_id": user_id, "finished_at": None})
 
 
 def get_open_sessions_for_desk(db: Database, desk_id: str) -> list[dict]:
     return list(db.desk_sessions.find({"desk_id": desk_id, "finished_at": None}))
-
-
-# ──────────────────────────────────────────────────────── internal hooks
 
 
 def _maybe_reset_desk_profile(db: Database, desk_id: str) -> None:
@@ -206,11 +192,3 @@ def _maybe_reset_desk_profile(db: Database, desk_id: str) -> None:
         "desk_profile_reset_skipped desk=%s reason=feature_not_implemented",
         desk_id,
     )
-    # TODO when profile storage exists:
-    #   db.desk_profiles.delete_many({"desk_id": desk_id, "pending": True})
-    #   default = category_default_for(desk_id)
-    #   db.desk_profiles.update_one(
-    #       {"desk_id": desk_id},
-    #       {"$set": {"profile": default}},
-    #       upsert=True,
-    #   )

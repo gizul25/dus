@@ -5,12 +5,9 @@ from argon2 import PasswordHasher
 from pymongo import MongoClient
 
 
-# ───────────────────────────────────────────────────── fixtures
-
-
 @pytest.fixture
-def db(client):                                   # `client` is required so pytest runs
-    with MongoClient(os.environ["MONGODB_URL"]) as mongo:   # conftest cleanup first
+def db(client):                                   
+    with MongoClient(os.environ["MONGODB_URL"]) as mongo: 
         yield mongo["testdb"]
 
 
@@ -52,19 +49,12 @@ def test_desk(db):
         {"_id": "D-01"}, {"_id": "D-01", "name": "Desk 1"}, upsert=True,
     )
 
-
-# ───────────────────────────────────────────────────── helper
-
-
 async def _login(client, email="user@example.com", mode="user"):
     r = await client.post(
         "/auth/login",
         json={"email": email, "password": "test123", "mode": mode},
     )
     assert r.status_code == 200, r.text
-
-
-# ───────────────────────────────────────────────────── tests
 
 
 @pytest.mark.anyio
@@ -129,7 +119,7 @@ async def test_check_out_is_idempotent(client, test_user, test_desk):
 
 @pytest.mark.anyio
 async def test_check_out_desk_ends_all_open_sessions(
-    client, db, test_user, test_admin, test_desk,          # ← test_admin added
+    client, db, test_user, test_admin, test_desk,        
 ):
     db["users"].replace_one(
         {"_id": "u2"},
@@ -162,7 +152,7 @@ async def test_cannot_view_other_users_session(
     await _login(client, email="admin@example.com", mode="admin")
     await client.post("/desk-sessions/check-in", json={"desk_id": "D-01"})
 
-    await _login(client)                       # back to test-user
+    await _login(client)                    
     r = await client.get("/desk-sessions/user/test-admin")
     assert r.status_code == 403
 

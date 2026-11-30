@@ -9,8 +9,6 @@ from pymongo import MongoClient
 from app.desk_tracking import HeightReading
 from app.periods import record_transition
 
-# ─────────────────────────────────────────────────────── fixtures
-
 
 @pytest.fixture
 def db(client):
@@ -64,9 +62,6 @@ def _reading(minutes_ago: int = 0, height_cm: float = 110) -> HeightReading:
     )
 
 
-# ─────────────────────────────────────────────────── first reading
-
-
 @pytest.mark.anyio
 async def test_first_reading_opens_period(client, db, test_user, open_session):
     session = open_session("D-01")
@@ -92,9 +87,6 @@ async def test_reading_timestamp_used_for_started_at(client, db, test_user, open
     p = db["periods"].find_one({"user_id": "test-user"})
     started = p["started_at"].replace(tzinfo=timezone.utc)
     assert abs((started - reading.recorded_at).total_seconds()) < 0.01
-
-
-# ────────────────────────────────────────────────────── skip cases
 
 
 @pytest.mark.anyio
@@ -125,8 +117,6 @@ async def test_session_without_desk_is_skipped(client, db, test_user, open_sessi
     assert result is None
     assert db["periods"].count_documents({"user_id": "test-user"}) == 0
 
-
-# ─────────────────────────────────────────────────────── transitions
 
 
 @pytest.mark.anyio
