@@ -92,39 +92,6 @@ def add_session(
         }
     )
 
-    periods.append(
-        {
-            "_id": str(uuid.uuid4()),
-            "user_id": user_id,
-            "session_id": session_id,
-            "desk_id": desk_id,
-            "position": position,
-            "started_at": started_at,
-            "ended_at": period_end,
-            "temperature_c": temperature_c,
-            "humidity_pct": humidity_pct,
-            "light": light,
-            "height_cm": 110.0,
-        }
-    )
-
-    for extra in extra_periods or []:
-        periods.append(
-            {
-                "_id": str(uuid.uuid4()),
-                "user_id": user_id,
-                "session_id": session_id,
-                "desk_id": desk_id,
-                "position": extra.get("position", "standing"),
-                "started_at": extra["started_at"],
-                "ended_at": extra.get("ended_at", period_end),
-                "temperature_c": extra.get("temperature_c", temperature_c),
-                "humidity_pct": extra.get("humidity_pct", humidity_pct),
-                "light": extra.get("light", light),
-                "height_cm": 110.0,
-            }
-        )
-
 
 add_session(
     user_id="admin-user",
@@ -263,8 +230,6 @@ add_session(
 
 
 db["desk_sessions"].insert_many(sessions)
-db["periods"].insert_many(periods)
-
 
 # ── Frontend errors / warnings ─────────────────────────────────────────
 

@@ -56,7 +56,6 @@ class Infoboard {
 		this.activeMetrics = keys;
 	};
 
-	/** Silent timeframe switch — no loading flash. Reverts on fetch failure. */
 	setTimeframe = async (tf: Timeframe) => {
 		if (tf === this.timeframe) {
             return;

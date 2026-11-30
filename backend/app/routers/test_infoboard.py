@@ -338,10 +338,6 @@ async def test_infoboard_desks_aggregates(
     assert rows["D-02"]["time_used_min"] == 45.0
     assert rows["D-02"]["unique_users"] == 1
 
-    assert rows["D-01"]["temperature"] == 22.0
-    assert rows["D-01"]["humidity"] == 45.0
-    assert rows["D-01"]["light"] == 0.5
-
     assert "avg_sit_min" not in rows["D-01"]
     assert "avg_stand_min" not in rows["D-01"]
 
@@ -404,81 +400,6 @@ async def test_infoboard_desks_ignores_errors_without_desk_id(
     print(response.text)
     rows = {r["id"]: r for r in response.json()}
     assert rows["D-01"]["errors"] == 1
-
-
-@pytest.mark.anyio
-async def test_infoboard_desks_environmental_averages(
-    client,
-    test_user,
-    seed_desk,
-    seed_period,
-):
-    now = datetime.now(timezone.utc)
-    seed_desk("D-01")
-    seed_period(
-        "u1",
-        "D-01",
-        "sitting",
-        started_at=now - timedelta(minutes=10),
-        ended_at=now,
-        temperature_c=22.0,
-        humidity_pct=45.0,
-        light=0.40,
-    )
-    seed_period(
-        "u1",
-        "D-01",
-        "standing",
-        started_at=now - timedelta(minutes=5),
-        ended_at=now,
-        temperature_c=24.0,
-        humidity_pct=55.0,
-        light=0.80,
-    )
-
-    await login_user(client)
-    response = await client.get("/infoboard/desks?timeframe=all")
-    print(response.text)
-    assert response.status_code == 200
-    rows = {r["id"]: r for r in response.json()}
-    assert rows["D-01"]["temperature"] == 23.0
-    assert rows["D-01"]["humidity"] == 50.0
-    assert rows["D-01"]["light"] == 0.6
-
-
-@pytest.mark.anyio
-async def test_infoboard_desks_environmental_averages_ignore_missing_fields(
-    client, test_user, seed_desk, seed_period
-):
-    now = datetime.now(timezone.utc)
-    seed_desk("D-01")
-    seed_period(
-        "u1",
-        "D-01",
-        "sitting",
-        started_at=now - timedelta(minutes=60),
-        ended_at=now - timedelta(minutes=30),
-        temperature_c=22.0,
-    )
-    seed_period(
-        "u1",
-        "D-01",
-        "sitting",
-        started_at=now - timedelta(minutes=10),
-        ended_at=now,
-        temperature_c=24.0,
-        humidity_pct=55.0,
-        light=0.55,
-    )
-
-    await login_user(client)
-    response = await client.get("/infoboard/desks?timeframe=all")
-    print(response.text)
-    assert response.status_code == 200
-    rows = {r["id"]: r for r in response.json()}
-    assert rows["D-01"]["temperature"] == 23.0
-    assert rows["D-01"]["humidity"] == 55.0
-    assert rows["D-01"]["light"] == 0.55
 
 
 @pytest.mark.anyio

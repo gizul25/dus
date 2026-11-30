@@ -3,7 +3,6 @@ import logging
 import os
 
 import pymongo
-from argon2 import PasswordHasher
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -34,14 +33,6 @@ async def lifespan(app: FastAPI):
     db_name = os.environ["DBNAME"]
     app.db = app.mongo_client[db_name]
     app.db["users"].create_index("email", unique=True)
-    app.db["periods"].create_index([("user_id", 1), ("started_at", -1)])
-    app.db["periods"].create_index([("ended_at", 1), ("desk_id", 1)])
-    app.db["periods"].create_index(                                        # invariant
-        [("user_id", 1)],
-        unique=True,
-        partialFilterExpression={"ended_at": None},
-        name="one_open_period_per_user",
-    )
 
     app.db["desk_sessions"].create_index([("user_id", 1), ("started_at", -1)])
     app.db["desk_sessions"].create_index([("desk_id", 1), ("finished_at", 1)])

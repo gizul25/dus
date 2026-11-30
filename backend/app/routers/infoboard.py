@@ -8,11 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..dependencies import get_current_user
 from ..desk_sessions import get_open_session_for_user, SessionStatus
 
-logger = logging.getLogger(__name__)
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/infoboard", tags=["infoboard"])
 
 Timeframe = Literal["today", "week", "month", "all"]
+
 
 class MeResponse(BaseModel):
     user_id: str
@@ -37,6 +38,7 @@ class DeskResponse(BaseModel):
     errors: int
     warnings: int
 
+
 def _timeframe_cutoff(timeframe: Timeframe) -> datetime | None:
     now = datetime.now(timezone.utc)
     if timeframe == "today":
@@ -46,6 +48,7 @@ def _timeframe_cutoff(timeframe: Timeframe) -> datetime | None:
     if timeframe == "month":
         return now - timedelta(days=30)
     return None
+
 
 def _to_aware_utc(dt: datetime | None) -> datetime | None:
     if dt is None:
@@ -78,7 +81,7 @@ def get_my_stats(
             sitting += m
 
     open_session = get_open_session_for_user(db, user_id)
-
+    
     return MeResponse(
         user_id=user_id,
         name=f"{current_user.get('first_name', '')} {current_user.get('last_name', '')}".strip(),
@@ -122,21 +125,6 @@ def list_desk_stats(request: Request, timeframe: Timeframe = "today") -> list[De
     ]
     sessions_agg = {row["_id"]: row for row in db.desk_sessions.aggregate(session_pipeline)}
 
-    period_match: dict = {"ended_at": {"$ne": None}}
-    if cutoff is not None:
-        period_match["started_at"] = {"$gte": cutoff}
-
-    period_pipeline = [
-        {"$match": period_match},
-        {"$group": {
-            "_id": "$desk_id",
-            "temperature": {"$avg": "$temperature_c"},
-            "humidity": {"$avg": "$humidity_pct"},
-            "light": {"$avg": "$light"},
-        }},
-    ]
-    period_agg = {row["_id"]: row for row in db.periods.aggregate(period_pipeline)}
-
     occupied_ids = {
         s["desk_id"]
         for s in db.desk_sessions.find({"finished_at": None}, {"desk_id": 1})
@@ -155,6 +143,7 @@ def list_desk_stats(request: Request, timeframe: Timeframe = "today") -> list[De
             {"$group": {"_id": "$context.desk_id", "count": {"$sum": 1}}},
         ])
     }
+
     warnings = {
         r["_id"]: r["count"]
         for r in db.frontend_errors.aggregate([
@@ -167,16 +156,15 @@ def list_desk_stats(request: Request, timeframe: Timeframe = "today") -> list[De
     for desk in db.desks.find():
         desk_id = str(desk["_id"])
         sess = sessions_agg.get(desk_id, {})
-        per = period_agg.get(desk_id, {})
         out.append(DeskResponse(
             _id=desk_id,
             name=desk.get("name", desk_id),
             occupied=desk_id in occupied_ids,
             time_used_min=round(sess.get("time_used_min") or 0.0, 1),
             unique_users=int(sess.get("unique_users") or 0),
-            temperature=round(per.get("temperature") or 0.0, 1),
-            humidity=round(per.get("humidity") or 0.0, 1),
-            light=round(per.get("light") or 0.0, 3),
+            temperature=20,
+            humidity=0,
+            light=0.75,
             errors=errors.get(desk_id, 0),
             warnings=warnings.get(desk_id, 0),
         ))

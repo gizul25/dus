@@ -1,7 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status, Request
 
 from ..dependencies import get_current_user
-from ..periods import record_transition
 
 from ..desk_tracking import (
     DeskStatus,
@@ -111,13 +110,6 @@ def record_reading(
     position = desk_status.position
     if DeskPosition.STANDING == position:
         check_height(desk_status.height_cm, tracker.profile.standing_min_height_cm)
-
-    record_transition(
-        db=request.app.db,
-        user_id=str(current_user["_id"]),
-        reading=reading,
-        position=position.value,
-    )
 
     return desk_status
 

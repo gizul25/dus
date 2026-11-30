@@ -10,14 +10,15 @@ from pymongo import ReturnDocument
 
 from .desk_session_events import emit
 
+
 logger = logging.getLogger(__name__)
 
 SessionStatus = Literal["online", "away", "do not disturb", "offline"]
 SessionFinishReason = Literal["timeout", "checkout"]
 
+
 DEFAULT_TIMEOUT_NOTIFICATION_SECONDS = 30 * 60
 DEFAULT_TIMEOUT_ACTION_SECONDS = 60 * 60
-
 
 
 class DeskSession(BaseModel):
@@ -95,13 +96,14 @@ async def start_session(
     except DuplicateKeyError:
         raise SessionConflict(f"User {user_id} is already checked in")
 
-    stored = db.desk_sessions.find_one({"_id": session["_id"]})
+    stored = db.desk_sessions.find_one({"_id": session["_id"]}) 
     emit(
         "desk_session_started",
         session_id=session["_id"],
         user_id=user_id,
         desk_id=desk_id,
     )
+
     return stored
 
 
@@ -144,7 +146,7 @@ def end_session(
     if session is None:
         raise SessionNotFound(session_id)
     if session["finished_at"] is not None:
-        return session  # already finished — return the stored doc
+        return session 
 
     now = datetime.now(timezone.utc)
     updated = db.desk_sessions.find_one_and_update(
