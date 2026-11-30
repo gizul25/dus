@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Response, status, Request
+from fastapi import APIRouter, HTTPException, Response, status, Request, Depends
 
 from ..desk_tracking import (
     DeskStatus,
@@ -10,8 +10,9 @@ from ..desk_tracking import (
     TimerProfileInput,
     TimerProfileRegistry,
     DeskStatusRepository,
-    UserStatusRepository
-    DeskPosition
+    UserStatusRepository,
+    DeskPosition,
+    UserStatus
 )
 from ..check_in_out import CheckInOutSystem
 
@@ -23,6 +24,8 @@ from ..desk_reminder import (
 )
 
 from ..desk_reminder import enable_reminder
+
+from ..dependencies import get_current_user
 
 router = APIRouter(prefix="/desk", tags=["desk"])
 tracker = DeskTracker()
@@ -129,12 +132,56 @@ async def read_status() -> DeskStatus:
 
 
 @router.post("/{desk_id}/checkin", response_model=bool)
-async def checkin(desk_id: str):
-    user_id = None # TODO: once, auth merges, use auth wrapper
+async def checkin(desk_id: str, current_user: dict = Depends(get_current_user)):
+    user_id = str(current_user["_id"]) # TODO: once, auth merges, use auth wrapper
     return check_in_out_system.checkin(desk_id, user_id)
 
 
 @router.post("/{desk_id}/checkout", response_model=bool)
-async def checkout(desk_id: str):
-    user_id = None # TODO: once, auth merges, use auth wrapper
+async def checkout(desk_id: str, current_user: dict = Depends(get_current_user)):
+    user_id = str(current_user["_id"]) # TODO: once, auth merges, use auth wrapper
     return check_in_out_system.checkout(desk_id, user_id)
+
+@router.get("/me")
+async def get_desk(current_user: dict = Depends(get_current_user)):
+    user_id = str(current_user["_id"])
+    user_status = user_statuses.get(user_id)
+    if user_status is None:
+        user_status = UserStatus(
+            id=user_id,
+            current_desk_id=None
+        )
+        user_statuses.create(user_status)
+    return {"desk_id": user_status.current_desk_id}
+
+@router.get("/desks")
+async def get_desks(request: Request, current_user: dict = Depends(get_current_user)):
+    col = request.app.db.desks
+    desks = list(col.find(limit=100))
+    result = []
+    for desk in desks:
+        desk_id = str(desk["_id"])
+        if desk_statuses.get(desk_id) is None:
+            desk_status = DeskStatus(
+                id=desk_id,
+                height_cm=None,
+                position=None,
+                sitting_seconds=0,
+                standing_seconds=0,
+                position_seconds=0,
+                target_seconds=None,
+                timer_overdue=False,
+                reminder_due=False,
+                last_reading_at=None,
+                current_user_id=None
+            )
+            desk_statuses.create(desk_status)
+        desk_status = desk_statuses.get(desk_id)
+        result.append({
+            "id": desk_id,
+            "name": desk["name"],
+            "occupied": desk_status.current_user_id is not None,
+            "current_user": desk_status.current_user_id == str(current_user["_id"])
+        })
+    return result
+

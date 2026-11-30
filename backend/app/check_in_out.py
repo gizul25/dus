@@ -1,5 +1,6 @@
 from .desk_tracking import DeskStatusRepository, UserStatusRepository
 
+
 class CheckInOutSystem:
     def __init__(self, desk_statuses: DeskStatusRepository, user_statuses: UserStatusRepository):
         self.desk_statuses = desk_statuses
@@ -35,10 +36,10 @@ class CheckInOutSystem:
         user_status = self.user_statuses.get(user_id)
         if user_status is None:
             return False
-        
-        if user_status.current_desk_id is None:
+
+        if user_status.current_desk_id != desk_id or desk_status.current_user_id != user_id:
             return False
-        
+
         user_status.current_desk_id = None
         desk_status.current_user_id = None
         self.desk_statuses.update(desk_status)
