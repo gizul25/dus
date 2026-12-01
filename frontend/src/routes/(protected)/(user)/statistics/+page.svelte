@@ -1,4 +1,7 @@
+<script lang="ts">
+	import InfoTab from '#lib/ui/user/info_tab/InfoTab.svelte';
+</script>
 
 <main>
-	<h1>Dataaa!</h1>
+	<InfoTab/>
 </main>
