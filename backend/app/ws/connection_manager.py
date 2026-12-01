@@ -3,7 +3,8 @@ import logging
 import uuid
 
 from pydantic import BaseModel, Field
-from fastapi import HTTPException, status
+from fastapi import WebSocket, HTTPException, status
+from fastapi.websockets import WebSocketState
 from fastapi.encoders import jsonable_encoder
 from pymongo.errors import DuplicateKeyError
 
@@ -48,6 +49,10 @@ class ConnectionManager:
         
         logger.info(f'remove connection: {connection_id}')
         async with self.lock:
+            websocket: WebSocket = self.websockets[connection_id]
+            if websocket.application_state != WebSocketState.DISCONNECTED:
+                await websocket.close()
+            
             del self.websockets[connection_id]
     
     async def send_text(self, connection_id, value):
@@ -61,6 +66,9 @@ class ConnectionManager:
     async def send_multicast_text(self, db, user_id, value):
         col = db.websockets
         connection_ids = [w['_id'] for w in col.find({"user_id": user_id})]
+
+        if len(connection_ids) == 0:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Websockets for user ID {user_id} not found")
 
         for connection_id in connection_ids:
             await self.send_text(connection_id, value)

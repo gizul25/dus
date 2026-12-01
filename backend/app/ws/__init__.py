@@ -94,7 +94,6 @@ async def process_server_messages():
         await connection_manager.send_text(connection_id, value)
 
 router = APIRouter(
-    # dependencies=[Depends(get_current_user)],
     responses={404: {"description": "Not found"}},
 )
 
@@ -109,8 +108,8 @@ async def delete_connection(id: str, request: Request, response: Response):
     connection_manager = request.app.connection_manager
     await connection_manager.remove_connection(request.app.db, id)
 
-    key = id.bytes
-    value = id.bytes
+    key = id.encode('utf-8')
+    value = id.encode('utf-8')
     await producer.send('websocket_connection_removed', key=key, value=value)
 
     response.status_code = status.HTTP_204_NO_CONTENT
@@ -144,12 +143,11 @@ ws_app.add_middleware(
 @ws_app.websocket("/ws")
 async def websocket_endpoint(
     websocket: WebSocket,
-    # current_user = Depends(get_current_user_ws)
+    current_user = Depends(get_current_user_ws)
 ):
     connection_manager = websocket.app.connection_manager
     db = websocket.app.db
-    # user_id = str(current_user["_id"])
-    user_id = "123123"
+    user_id = str(current_user["_id"])
     logger.info(f'conn {user_id}')
 
     await websocket.accept()
