@@ -8,7 +8,6 @@ from ...dependencies import get_current_admin
 
 logger = logging.getLogger(__name__)
 
-# TODO: add token dependency once auth is implemented
 router = APIRouter(
     prefix="/admin/desks",
     tags=["admin"],
