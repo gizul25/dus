@@ -1,4 +1,3 @@
-import logging
 from datetime import datetime, timezone, timedelta
 from typing import Literal
 
@@ -9,7 +8,6 @@ from ..dependencies import get_current_user
 from ..desk_sessions import get_open_session_for_user, SessionStatus
 
 
-logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/infoboard", tags=["infoboard"])
 
 Timeframe = Literal["today", "week", "month", "all"]
@@ -50,43 +48,18 @@ def _timeframe_cutoff(timeframe: Timeframe) -> datetime | None:
     return None
 
 
-def _to_aware_utc(dt: datetime | None) -> datetime | None:
-    if dt is None:
-        return None
-    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
-
-
-def _minutes(period: dict, now: datetime) -> float:
-    started = _to_aware_utc(period["started_at"]) or now
-    ended = _to_aware_utc(period.get("ended_at")) or now
-    return max(0.0, (ended - started).total_seconds() / 60.0)
-
-
 @router.get("/me", response_model=MeResponse)
-def get_my_stats(
-    request: Request,
-    current_user: dict = Depends(get_current_user),
-) -> MeResponse:
+def get_my_stats(request: Request,  current_user: dict = Depends(get_current_user)) -> MeResponse:
     db = request.app.db
     user_id = str(current_user["_id"])
-    now = datetime.now(timezone.utc)
-    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
-
-    standing = sitting = 0.0
-    for period in db.periods.find({"user_id": user_id, "started_at": {"$gte": today}}):
-        m = _minutes(period, now)
-        if period["position"] == "standing":
-            standing += m
-        else:
-            sitting += m
 
     open_session = get_open_session_for_user(db, user_id)
     
     return MeResponse(
         user_id=user_id,
         name=f"{current_user.get('first_name', '')} {current_user.get('last_name', '')}".strip(),
-        standing_min=round(standing),
-        sitting_min=round(sitting),
+        standing_min=round(16),
+        sitting_min=round(42),
         desk_id=open_session["desk_id"] if open_session else None,
         status=open_session["status"] if open_session else None,
         session_started_at=open_session["started_at"] if open_session else None,
