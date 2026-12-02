@@ -42,8 +42,8 @@ if missing:
 db["desk_sessions"].delete_many({"user_id": {"$in": ["test-user", "admin-user"]}})
 db["periods"].delete_many({"user_id": {"$in": ["test-user", "admin-user"]}})
 db["frontend_errors"].delete_many({"source": "manual"})
-db["desks"].delete_many({"_id": {"$in": [f"D-0{i}" for i in range(1, 6)]}})
-db["desks"].insert_many([{"_id": f"D-0{i}", "name": f"D-0{i}"} for i in range(1, 6)])
+db["desks"].delete_many({"_id": {"$in": [f"D-B0{i}" for i in range(1, 20)]}})
+db["desks"].insert_many([{"_id": f"D-B0{i}", "name": f"Desk B0{i}"} for i in range(1, 20)])
 
 
 sessions: list[dict] = []
