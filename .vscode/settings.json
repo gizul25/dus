@@ -1,4 +1,6 @@
 {
     "python.experiments.enabled": false,
-    "python.useEnvironmentsExtension": true
+    "python.useEnvironmentsExtension": true,
+    "python.languageServer": "Default",
+    "python.missingPackage.severity": "Warning"
 }

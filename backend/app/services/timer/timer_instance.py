@@ -1,45 +1,37 @@
-from pymongo import Database
+import asyncio
+import datetime as dt
+from datetime import datetime
 
-def does_timestamp_belongs_to(timestamp: Timestamp, instance_id: int, instance_count: int) -> bool:
-        timestamp_instance_id = get_timestamp_instance_id(timestamp, instance_count)
-        return timestamp_instance_id == instance_id
-
-def get_timestamp_instance_id(timestamp: Timestamp, instance_count: int) -> int:
-        return int(timestamp) % instance_count
-
-class TimerEntity(BaseModel):
-    id: str = Field(default_factory=uuid.uuid4, alias="_id")
-    trigger_timestamp: str = Field(...)
-    triggered: bool = Field(...)
-
-# Fully responsible for timers which hash to specified instance_id. It also fully controls the database for those timestamps.
-# If there are inconsistent states where no instances own a timer, or if more instances more timers, it might cause issues. there is some resiliency over duplicate timers, but none for abandoned timers, so it is better to register timers to more instances on the edge cases.
 class TimerInstance:
-    def __init__(db: Database, instance_id: int, instance_count: int):
-        self.instance_id = instance_id
-        self.instance_count = instance_count
+    def __init__(on_triggered):
         self.timers = {}
-        self.db = db
+        self.tasks = {}
+        self.on_triggered = on_triggered
     
-    def add_timer_db(self, id, timestamp):
+    def timer_create(self, id, timestamp: datetime):
+        self.timers[id] = (timestamp, task)
+        self.tasks[id] = asyncio.create_task(self._timer_fn(id, timestamp))
+
+    async def _timer_fn(id, timestamp: datetime, callback):
+        timedelta = timestamp - datetime.now(timezone.utc)
+        delta_s = timedelta.total_seconds()
+        if delta_s <= 0:
+            self._on_timeout(id)
+            return
         
-        self.add_timer_nodb(id, timestamp)
+        print('Timer started')
+        await asyncio.sleep(delta_s)
+        print('Timer done')
+        self._on_timeout(id)
+    
+    async def _on_timeout(self, id):
+        self.timer_delete(id)
+        await self.on_triggered(id)
 
-    def add_timer_nodb(self, id, timestamp):
-        self.timers[id] = timestamp
-    
-    def _remove_timer(self, id):
-        pass
-    
-    def on_rescale(self):
-        pass
-
-    def on_init(self):
-        pass
-    
-    def on_timer_triggered(self, id):
-        # validate if timer already triggered before by another instance
-        pass
-    
-class Timer
+    def timer_delete(self, id):
+        if id in self.timers:
+            del self.timers[id]
+        
+        if id in self.tasks:
+            del self.tasks[id]
     

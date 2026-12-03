@@ -1,0 +1,50 @@
+import asyncio
+
+from fastapi import FastAPI
+from aiokafka import AIOKafkaConsumer
+from aiokafka.errors import KafkaConnectionError
+
+async def kafka_consumer_add(app: FastAPI, consumer: AIOKafkaConsumer, processor_fn):
+    while True:
+        try:
+            await consumer.start()
+            break
+        except KafkaConnectionError as e:
+            logger.warning(f'connection error, retrying: {e}')
+            await asyncio.sleep(1)
+    
+    task = asyncio.create_task(processor_fn())
+    if kafka_consumers not in app:
+        app.kafka_consumers = []
+    
+    app.kafka_consumers.append((consumer, task))
+
+async def kafka_consumer_stop_all(app: FastAPI):
+    for kafka_consumer in app.kafka_consumers:
+        consumer, task = kafka_consumer
+
+        await cancel_and_wait(task)
+        await consumer.stop()
+    app.kafka_consumers = None
+
+async def cancel_and_wait(task):
+    task.cancel()
+    try:
+        return await task
+    except asyncio.CancelledError:
+        pass
+
+async def kafka_producer_start(app: FastAPI):
+    app.producer = AIOKafkaProducer(bootstrap_servers='kafka:9092', retry_backoff_ms=1000)
+
+    while True:
+        try:
+            await app.producer.start()
+            break
+        except KafkaConnectionError as e:
+            logger.warning(f'connection error, retrying: {e}')
+            await asyncio.sleep(1)
+
+async def kafka_producer_stop(app: FastAPI):
+    await app.producer.stop()
+    app.producer = None
