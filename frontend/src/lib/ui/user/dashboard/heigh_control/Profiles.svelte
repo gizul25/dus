@@ -10,7 +10,7 @@
 	import AddProfileDialog from './AddProfileDialog.svelte';
 	import EditProfileDialog from './EditProfileDialog.svelte';
 
-	let { targetHeight = $bindable() } = $props();
+	let { isCheckedIn, targetHeight = $bindable() } = $props();
 	let isEditing = $state(false);
 	let editProfileDialogOpen = $state(false);
 	let addProfileDialogOpen = $state(false);
@@ -43,11 +43,9 @@
 				onclick={() => (addProfileDialogOpen = true)}
 				variant="ghost"
 				size="icon-sm"
-				class="size-6"><RiAddCircleLine /></Button
-			>
+				class="size-6"><RiAddCircleLine /></Button>
 			<Button onclick={() => (isEditing = !isEditing)} variant="ghost" size="icon-sm" class="size-6"
-				><RiSettings4Line /></Button
-			>
+				><RiSettings4Line /></Button>
 		</div>
 	</div>
 
@@ -58,7 +56,7 @@
 				onclick={() => (targetHeight = profile.height)}
 				variant="secondary"
 				class="flex h-auto flex-col items-start gap-2 rounded-lg p-4"
-			>
+				disabled={!isCheckedIn}>
 				<p class="text-sm text-muted-foreground">{profile.name}</p>
 				<p class="text-xl font-semibold tabular-nums">{profile.height} cm</p>
 			</Button>
@@ -73,7 +71,8 @@
 						<Button
 							onclick={() => (targetHeight = profile.height)}
 							variant="secondary"
-							class="flex-1 items-center justify-between rounded-md">
+							class="flex-1 items-center justify-between rounded-md"
+							disabled={!isCheckedIn}>
 							<p>{profile.name}</p>
 							<p>{profile.height} cm</p>
 						</Button>

@@ -1,5 +1,6 @@
 <script lang="ts">
     import * as Select from '#lib/components/ui/select/index.js';
+	import CheckInDialog from './CheckInDialog.svelte';
 
 
 	const statuses = [

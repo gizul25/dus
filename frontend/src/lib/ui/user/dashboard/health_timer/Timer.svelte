@@ -2,20 +2,25 @@
 	import Button from '#lib/components/ui/button/button.svelte';
 	import { RiPauseLargeFill } from 'remixicon-svelte';
 
-	let cx = 50;
-	let cy = 50;
-	let radius = 45;
-	let strokeWidth = 8;
-	let remainingPercentage = 66;
+	const cx = 50;
+	const cy = 50;
+	const radius = 45;
+	const strokeWidth = 8;
 
-	let totalDuration;
-	let timeRemaining;
+	let { isCheckedIn, totalDuration, timeRemaining, isPaused } = $props();
+
+	let remainingPercentage = $derived(
+		totalDuration > 0 ? (timeRemaining/totalDuration) * 100 : 0);
+
+	let minutes = $derived(timeRemaining / 60);
+	let seconds = $derived(timeRemaining % 60);
+	let formattedTime = $derived(`${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`);
 </script>
 
-<div class="flex w-full flex-col items-center gap-4">
 	<div class="relative w-full">
 		<svg viewBox={`0 0 100 100`} class="h-48 w-full -rotate-90" role="img" aria-label="Timer">
 			<circle {cx} {cy} r={radius} fill="none" stroke-width={strokeWidth} class="stroke-muted" />
+			{#if isCheckedIn}
 			<circle
 				{cx}
 				{cy}
@@ -27,11 +32,12 @@
 				stroke-width={strokeWidth}
 				class="stroke-primary transition-[stroke-dasharray] duration-300"
 			/>
+			{/if}
 		</svg>
-		<div class="absolute inset-0 flex flex-col items-center justify-center">
-			<p class="text-sm text-muted-foreground">Sitting</p>
-			<p class="text-4xl font-semibold tabular-nums">13:00</p>
-			<Button variant="ghost" size="icon" class="font-bold">| |</Button>
+		<div class="absolute inset-0 grid grid-rows-[1fr_auto_1fr] justify-items-center gap-1">
+			<p class="text-sm text-muted-foreground self-end">{isCheckedIn ? 'Sitting' : 'Inactive'}</p>
+			<p class="text-4xl font-semibold tabular-nums">{isCheckedIn ? formattedTime : '--:--'}</p>
+			<Button variant="ghost" size="icon" disabled={!isCheckedIn} class="font-bold self-start"><RiPauseLargeFill /></Button>
 		</div>
+
 	</div>
-</div>

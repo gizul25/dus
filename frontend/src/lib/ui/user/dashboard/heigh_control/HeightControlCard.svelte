@@ -5,6 +5,7 @@
 	import Separator from '../../../../components/ui/separator/separator.svelte';
 
 	const initialHeight = 75;
+	let { isCheckedIn } = $props();
 	let currentHeight = $state(initialHeight);
 	let targetHeight = $state(initialHeight);
 	
@@ -15,9 +16,9 @@
 		<Card.Title class="text-base font-medium">Desk Height</Card.Title>
 	</Card.Header>
 	<Card.Content class="flex flex-col gap-4 py-2">
-		<DeskHeight {currentHeight} bind:targetHeight />
+		<DeskHeight {currentHeight} {isCheckedIn} bind:targetHeight />
 		<Separator />
-		<Profiles bind:targetHeight />
+		<Profiles bind:targetHeight {isCheckedIn}/>
 	</Card.Content>
 	<Card.Footer></Card.Footer>
 </Card.Root>
