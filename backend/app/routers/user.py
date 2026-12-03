@@ -2,8 +2,11 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from typing import Literal
 from ..dependencies import get_current_user
+#from ..desk_sessions import get_open_session_for_user
 
 router = APIRouter(prefix="/user", tags=["user"])
+
+SessionStatus = Literal["online", "away", "do not disturb", "offline"]
 
 class UserProfile(BaseModel):
     id: str
@@ -15,8 +18,14 @@ class UserProfile(BaseModel):
 
 @router.get("/me", response_model=UserProfile)
 def get_me(request: Request, current_user: dict = Depends(get_current_user)):
-    current_user["mode"] = request.state.login_mode
-    current_user["id"] = str(current_user["_id"])
-    return current_user
-
-
+    #session = get_open_session_for_user(request.app.db, str(current_user["_id"]))
+    
+    return UserProfile(
+        id=str(current_user["_id"]),
+        first_name=current_user["first_name"],
+        last_name=current_user["last_name"],
+        email=current_user["email"],
+        role=current_user["role"],
+        mode=request.state.login_mode
+    )
+    
