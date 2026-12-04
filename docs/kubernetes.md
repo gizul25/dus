@@ -1,12 +1,13 @@
 # Kubernetes deployment (Minikube)
 
-This deployment is intended for local Kubernetes development and evaluation. It
-uses Kubernetes Secrets, persistent volume claims, probes, resource requests and
-limits, restrictive pod security contexts, NetworkPolicies, and an ingress. It
-is not a highly available production cluster: MongoDB, Kafka, Mosquitto, the
-backend, and WebSocket service each run as a single instance. In particular,
-backend and WebSocket must remain at one replica because desk state and active
-WebSocket connections are process-local.
+This Kubernetes deployment is intended for development and evaluation with
+Minikube. It demonstrates Kubernetes Secrets, persistent volume claims, probes,
+resource requests and limits, restrictive pod security contexts, NetworkPolicies,
+and ingress. It is not a highly available cluster: MongoDB, Kafka, Mosquitto,
+and the WebSocket service each run as a single instance. The backend currently
+keeps desk tracking state in process memory, so it must run as one replica;
+making that state shared and safe for concurrent updates is required before
+scaling the backend.
 
 ## Prerequisites
 
@@ -14,12 +15,13 @@ WebSocket connections are process-local.
 - Minikube
 - `kubectl`
 - OpenSSL
-- A terminal with `minikube`, `kubectl`, and `openssl` on `PATH`
+- A Bash-compatible terminal with `minikube`, `kubectl`, and `openssl` on `PATH`
 
-The NetworkPolicies require a CNI that enforces them. Start Minikube with
-Calico, and enable the ingress controller and metrics server:
+The NetworkPolicies require a Container Network Interface (CNI) plugin that
+enforces network policies. Start Minikube with Calico, and enable the ingress
+controller and metrics server:
 
-```powershell
+```bash
 minikube start --cni=calico
 minikube addons enable ingress
 minikube addons enable metrics-server
@@ -33,7 +35,7 @@ Calico before applying these manifests.
 
 From the repository root, build the images into Minikube's image store:
 
-```powershell
+```bash
 minikube image build -t dus-backend:local -f infra/k8s/Dockerfile.backend .
 minikube image build -t dus-frontend:local -f infra/k8s/Dockerfile.frontend .
 ```
@@ -45,40 +47,41 @@ application code.
 ## Create credentials and MQTT certificates
 
 Create the namespace before its Secrets. Generate unique values locally; the
-following PowerShell example uses OpenSSL-generated hex strings and does not
-store them in the repository:
+following Bash example uses OpenSSL-generated hex strings and does not store
+them in the repository:
 
-```powershell
+```bash
 kubectl create namespace dus --dry-run=client -o yaml | kubectl apply -f -
-$mongoUser = "dus"
-$mongoPassword = (openssl rand -hex 24).Trim()
-$jwtSecret = (openssl rand -hex 32).Trim()
-kubectl create secret generic dus-secrets --namespace dus `
-  --from-literal=mongo-root-username=$mongoUser `
-  --from-literal=mongo-root-password=$mongoPassword `
-  --from-literal=jwt-secret=$jwtSecret
+mongo_user=dus
+mongo_password=$(openssl rand -hex 24)
+jwt_secret=$(openssl rand -hex 32)
+kubectl create secret generic dus-secrets --namespace dus \
+  --from-literal="mongo-root-username=$mongo_user" \
+  --from-literal="mongo-root-password=$mongo_password" \
+  --from-literal="jwt-secret=$jwt_secret"
 ```
 
 Mosquitto requires a CA and a server certificate, supplied as the `mqtt-tls`
 Secret. Create a local CA and a server certificate with DNS names matching the
 in-cluster service:
 
-```powershell
+```bash
 openssl genrsa -out ca.key 3072
-openssl req -x509 -new -key ca.key -sha256 -days 3650 `
-  -subj "/CN=dus-mqtt-ca" `
-  -addext "basicConstraints=critical,CA:TRUE" `
+openssl req -x509 -new -key ca.key -sha256 -days 3650 \
+  -subj "/CN=dus-mqtt-ca" \
+  -addext "basicConstraints=critical,CA:TRUE" \
   -addext "keyUsage=critical,keyCertSign,cRLSign" -out ca.crt
 openssl genrsa -out tls.key 2048
-openssl req -new -key tls.key -subj "/CN=mqtt.dus.svc.cluster.local" -out mqtt.csr
-@"
+openssl req -new -key tls.key -subj "/CN=mqtt.dus.svc.cluster.local" \
+  -out mqtt.csr
+cat > mqtt-server.ext <<'EOF'
 subjectAltName=DNS:mqtt,DNS:mqtt.dus,DNS:mqtt.dus.svc,DNS:mqtt.dus.svc.cluster.local
 keyUsage=critical,digitalSignature,keyEncipherment
 extendedKeyUsage=serverAuth
-"@ | Set-Content -Encoding ascii mqtt-server.ext
-openssl x509 -req -in mqtt.csr -CA ca.crt -CAkey ca.key -CAcreateserial `
+EOF
+openssl x509 -req -in mqtt.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
   -out tls.crt -days 825 -sha256 -extfile mqtt-server.ext
-kubectl create secret generic mqtt-tls --namespace dus `
+kubectl create secret generic mqtt-tls --namespace dus \
   --from-file=ca.crt=ca.crt --from-file=tls.crt=tls.crt --from-file=tls.key=tls.key
 ```
 
@@ -86,28 +89,26 @@ The broker requires client-certificate authentication. For a test client,
 generate a separate certificate signed by the same CA; its common name becomes
 the MQTT username used by the configured topic ACL:
 
-```powershell
+```bash
 openssl genrsa -out client.key 2048
 openssl req -new -key client.key -subj "/CN=pico-001" -out client.csr
-@"
+cat > mqtt-client.ext <<'EOF'
 keyUsage=critical,digitalSignature,keyEncipherment
 extendedKeyUsage=clientAuth
-"@ | Set-Content -Encoding ascii mqtt-client.ext
-openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAcreateserial `
+EOF
+openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
   -out client.crt -days 825 -sha256 -extfile mqtt-client.ext
 ```
 
-Do not commit the generated private keys or certificate files. Kubernetes
-Secrets are namespace-scoped and should be treated as sensitive; for a
-production cluster, use a managed secret store, encryption at rest, and a
-certificate issuance/rotation process. These self-signed certificates are for
-local evaluation only.
+Do not commit the generated private keys or certificate files. These
+self-signed certificates and credentials are only for this local Minikube
+evaluation; do not reuse them in another environment.
 
 ## Deploy
 
 Apply the Kustomize package:
 
-```powershell
+```bash
 kubectl apply -k infra/k8s
 kubectl -n dus get pods,pvc,services,ingress
 kubectl -n dus rollout status statefulset/mongodb
@@ -124,8 +125,8 @@ before starting. If a workload does not become ready, inspect it with
 MongoDB, Kafka, and Mosquitto each use a persistent volume claim. Do not delete
 those claims unless you intend to delete the stored data.
 
-Set `dus.local` to the Minikube IP in the Windows hosts file
-(`C:\Windows\System32\drivers\etc\hosts`), for example:
+Map `dus.local` to the Minikube IP in the host machine's hosts file, for
+example:
 
 ```text
 <minikube-ip> dus.local
@@ -150,36 +151,37 @@ frontend Deployment's `ORIGIN` to the external `https://` origin; the current
    keep the WebSocket Deployment at one replica.
 5. To verify the MQTT TLS listener, port-forward the service in one terminal:
 
-   ```powershell
+   ```bash
    kubectl -n dus port-forward service/mqtt 8883:8883
    ```
 
    In another terminal, with a Mosquitto client installed, publish using the
    generated CA and client certificate:
 
-   ```powershell
-   mosquitto_pub -h localhost -p 8883 --cafile ca.crt `
-     --cert client.crt --key client.key `
+   ```bash
+   mosquitto_pub -h localhost -p 8883 --cafile ca.crt \
+     --cert client.crt --key client.key \
      -t pico/pico-001/test -m smoke-test
    ```
 
    The project does not yet include a backend MQTT ingestion subscriber, so
    this verifies broker TLS and authorization only, not Pico-to-database
    ingestion.
-6. Confirm the frontend HPA reports metrics with
+6. Confirm the frontend Horizontal Pod Autoscaler (HPA) reports metrics with
    `kubectl -n dus get hpa frontend`. Metrics may take a few minutes to appear.
 
 The frontend is autoscaled from one to three replicas when metrics are
-available. Backend and WebSocket scaling is intentionally disabled until their
-state is moved to shared storage or coordinated between replicas. Kafka is a
-single combined KRaft broker/controller with cluster-internal plaintext
+available. Backend scaling is intentionally disabled until its desk state is
+shared and updates are coordinated between replicas. The WebSocket service also
+remains at one replica because active connections are process-local. Kafka is
+a single combined KRaft broker/controller with cluster-internal plaintext
 traffic, suitable only for this local cluster.
 
 ## Remove the deployment
 
 Remove the deployment:
 
-```powershell
+```bash
 kubectl delete -k infra/k8s
 ```
 
