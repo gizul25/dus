@@ -26,6 +26,8 @@ from ..desk_tracking import (
     TimerProfileInput,
 )
 
+from ..check_in_out import CheckInOutSystem
+
 router = APIRouter(prefix="/desk", tags=["desk"])
 
 
