@@ -1,8 +1,12 @@
+import logging
 import asyncio
 
 from fastapi import FastAPI
-from aiokafka import AIOKafkaConsumer
+from aiokafka import AIOKafkaProducer, AIOKafkaConsumer
 from aiokafka.errors import KafkaConnectionError
+
+logger = logging.getLogger(__name__)
+
 
 async def kafka_consumer_add(app: FastAPI, consumer: AIOKafkaConsumer, processor_fn):
     while True:
@@ -13,8 +17,8 @@ async def kafka_consumer_add(app: FastAPI, consumer: AIOKafkaConsumer, processor
             logger.warning(f'connection error, retrying: {e}')
             await asyncio.sleep(1)
     
-    task = asyncio.create_task(processor_fn())
-    if kafka_consumers not in app:
+    task = asyncio.create_task(processor_fn(app, consumer))
+    if not hasattr(app, "kafka_consumers"):
         app.kafka_consumers = []
     
     app.kafka_consumers.append((consumer, task))
