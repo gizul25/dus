@@ -3,6 +3,7 @@ import os
 from asgi_lifespan import LifespanManager
 import pytest
 import logging
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from pymongo import AsyncMongoClient
 import pymongo
