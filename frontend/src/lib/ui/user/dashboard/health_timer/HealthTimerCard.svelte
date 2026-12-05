@@ -32,7 +32,9 @@
 	</Card.Content>
 	<Card.Footer class="justify-center p-2">
 		{#if isCheckedIn}
-			<Button variant="outline" class="">+ 5 min</Button>
+			<Button variant="outline" onclick={() => {timeRemaining += 5 * 60, totalDuration += 5 * 60}}>
+			+ 5 min
+			</Button>
 		{:else}
 			<p class="p-2">Check in to start your timer.</p>
 		{/if}

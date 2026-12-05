@@ -30,7 +30,7 @@
 {#if user}
 
 
-<Sidebar.Provider open={false}>
+<Sidebar.Provider open={false} class="overflow-hidden">
   <AppSidebar {user} />
   <Sidebar.Inset class="bg-muted">
     <header class="flex h-10 items-center px-2 justify-between">

@@ -6,7 +6,7 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 
 
-    let { open = $bindable() } = $props();
+    let { profile, open = $bindable() } = $props();
 	async function onSubmit() {
         // change profile
 	}
@@ -21,7 +21,7 @@
 			<Field.Group>
 				<Field.Field>
 					<Label for="profile-name">Profile name</Label>
-					<Input id="profile-name" type="string" />
+					<Input placeholder={profile.name} id="profile-name" type="string" disabled={profile.isDefault} />
 				</Field.Field>
 				<Field.Field>
 					<Label for="profile-height">Profile height</Label>
