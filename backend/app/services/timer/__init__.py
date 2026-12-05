@@ -8,9 +8,9 @@ import uuid
 from fastapi import APIRouter, Body, Request, Response, Depends, FastAPI, status, HTTPException
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
-from aiokafka import AIOKafkaConsumer
+from aiokafka import AIOKafkaConsumer, TopicPartition
 from aiokafka.errors import KafkaConnectionError
-from ..kafka import kafka_consumer_add
+from ..kafka import kafka_consumer_add, kafka_timer_producer_start, kafka_timer_producer_stop
 from dateutil.parser import parse as datetime_parse
 
 from .timer_instance import TimerInstance
@@ -33,15 +33,20 @@ class Timer(BaseModel):
 class TimerCreate(BaseModel):
     trigger_timestamp: datetime = Field(...)
 
-# TODO: loading timer_instance on restart
 async def lifespan_start(app: FastAPI):
-    consumer = AIOKafkaConsumer(
-        'timer_create', 'timer_delete',
-        bootstrap_servers='kafka:9092',
-        retry_backoff_ms=1000)
-    
     app.instance_id = int(os.environ['INSTANCE_ID'])
     app.instance_count = int(os.environ['INSTANCE_COUNT'])
+
+    await kafka_timer_producer_start(app)
+
+    consumer = AIOKafkaConsumer(
+        bootstrap_servers='kafka:9092',
+        retry_backoff_ms=1000)
+    logger.info(f"assigning Kafka partitions for instance_id {app.instance_id}")
+    consumer.assign([
+        TopicPartition('timer_create', app.instance_id),
+        TopicPartition('timer_delete', app.instance_id),
+    ])
     
     app.timer_instance = TimerInstance(lambda id: on_timer_triggered(app, id))
     load_timers(app)
@@ -49,21 +54,25 @@ async def lifespan_start(app: FastAPI):
 
 def load_timers(app: FastAPI):
     col = app.db.timers
-    instance_timers = [timer for timer in col.find() if hash_is_this_instance(app, timer['_id'])]
-    logger.info(f'instance_timers: {instance_timers}')
+    instance_timers = [timer for timer in list(col.find()) if hash_is_this_instance(app, timer['_id'])]
+    logger.info(f'instance_timers: (length: {len(instance_timers)}) {instance_timers}')
     for timer in instance_timers:
         timer['trigger_timestamp'] = datetime_parse(timer['trigger_timestamp'])
         app.timer_instance.timer_create(timer['_id'], timer['trigger_timestamp'])
 
-def hash_get_instance(app: FastAPI, id: str):
-    res = id.__hash__() % app.instance_count
-    logger.info(f'hash_get_instance: {app} {id} = {res}')
+def hash_get_instance(app: FastAPI, tid: str):
+    # https://docs.python.org/3/reference/datamodel.html#object.__hash__
+    # Randomness of hashing and PYTHONHASHSEED env variable
+    hashed_id = hash(tid)
+    res = hashed_id % app.instance_count
+    logger.info(f'hash_get_instance: {app.instance_count} {hashed_id} {tid} = {res}')
     return res
     
-def hash_is_this_instance(app: FastAPI, id: str):
-    return hash_get_instance(app, id) == app.instance_id
+def hash_is_this_instance(app: FastAPI, tid: str):
+    return hash_get_instance(app, tid) == app.instance_id
 
 async def lifespan_stop(app: FastAPI):
+    await kafka_timer_producer_stop(app)
     await app.timer_instance.cleanup()
     app.timer_instance = None
 
@@ -85,17 +94,17 @@ async def process_kafka_messages(app: FastAPI, consumer: AIOKafkaConsumer):
 async def on_timer_triggered(app: FastAPI, id):
     logger.info(f'on_timer_triggered {id}')
     col = app.db.timers
-    timer = col.find_one({"_id": id})
-    if timer is None:
+    delete_result = col.delete_one({"_id": id})
+    logger.info(f'on_timer_triggered delete_result {delete_result}')
+    if delete_result.deleted_count == 0:
         logger.warn(f"Timer '{id}' triggered but timer does not exist in database anymore")
         return
     
+    # This uses standard producer, because it doesn't need special partition handling
     producer = app.producer
-    key = bytes(hash_get_instance(app, id))
+    key = id.encode('utf-8')
     value = id.encode('utf-8')
     await producer.send('timer_triggered', key=key, value=value)
-
-    col.delete_one({"_id": id})
 
 @router.get("/{id}", response_model=Timer)
 async def get_timer(id: str, request: Request):
@@ -118,11 +127,11 @@ async def create_timer(request: Request, timer_create: TimerCreate = Body(...)):
     new_timer = col.insert_one(timer_json)
     timer_id = new_timer.inserted_id
 
-    producer = request.app.producer
-    key = bytes(hash_get_instance(request.app, timer_id))
+    timer_producer = request.app.timer_producer
+    key = hash_get_instance(request.app, timer_id).to_bytes()
     logger.info(f'timer again: {timer}')
     value = json.dumps(jsonable_encoder(timer)).encode('utf-8')
-    await producer.send('timer_create', key=key, value=value)
+    await timer_producer.send('timer_create', key=key, value=value)
 
     return timer_id
 
@@ -134,7 +143,7 @@ async def delete_timer(id: str, request: Request):
     if delete_result.deleted_count == 0:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Timer with ID {id} not found")
     
-    producer = request.app.producer
-    key = bytes(hash_get_instance(request.app, id))
+    timer_producer = request.app.timer_producer
+    key = hash_get_instance(request.app, id).to_bytes()
     value = id.encode('utf-8')
-    await producer.send('timer_delete', key=key, value=value)
+    await timer_producer.send('timer_delete', key=key, value=value)

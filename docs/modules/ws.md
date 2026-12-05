@@ -11,7 +11,9 @@ Run only ws tests (you can also enter backend and use backend .venv, does not ma
 docker exec -it dus-ws-1 /bin/bash
 source .venv-ws/bin/activate
 # -s to prevent capturing stdout, so you can see print() in terminal output
-clear && uv run pytest app/ws/test_ws.py -s
+clear && uv run --active pytest app/ws/test_ws.py -s
+# to test specific function
+clear && uv run --active pytest app/ws/test_ws.py -s -k auth_connect_fail
 ```
 
 If you want Python IDE support (on host computer):

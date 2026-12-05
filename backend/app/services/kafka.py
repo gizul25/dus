@@ -39,7 +39,10 @@ async def cancel_and_wait(task):
         pass
 
 async def kafka_producer_start(app: FastAPI):
-    app.producer = AIOKafkaProducer(bootstrap_servers='kafka:9092', retry_backoff_ms=1000)
+    app.producer = AIOKafkaProducer(
+        bootstrap_servers='kafka:9092',
+        retry_backoff_ms=1000
+    )
 
     while True:
         try:
@@ -52,3 +55,27 @@ async def kafka_producer_start(app: FastAPI):
 async def kafka_producer_stop(app: FastAPI):
     await app.producer.stop()
     app.producer = None
+
+async def kafka_timer_producer_start(app: FastAPI):
+    app.timer_producer = AIOKafkaProducer(
+        bootstrap_servers='kafka:9092',
+        partitioner=timer_partitioner,
+        retry_backoff_ms=1000
+    )
+
+    while True:
+        try:
+            await app.timer_producer.start()
+            break
+        except KafkaConnectionError as e:
+            logger.warning(f'connection error, retrying: {e}')
+            await asyncio.sleep(1)
+
+def timer_partitioner(key_bytes, all_partitions, available_partitions):
+    key_partition = int.from_bytes(key_bytes)
+    logger.info(f'timer_partitioner: {key_bytes} ({key_partition}), {all_partitions}, {available_partitions}')
+    return all_partitions[key_partition]
+
+async def kafka_timer_producer_stop(app: FastAPI):
+    await app.timer_producer.stop()
+    app.timer_producer = None

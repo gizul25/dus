@@ -21,5 +21,5 @@ Testing:
 
 Run tests (inside container):
 ```bash
-uv run pytest
+uv run --active pytest
 ```
