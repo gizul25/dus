@@ -8,7 +8,7 @@ from websockets.sync.client import connect
 from websockets.exceptions import InvalidStatus, ConnectionClosedOK
 from .connection_manager import WebsocketEntity
 
-BACKEND_HOSTNAME = "http://backend:8000"
+BACKEND_HOSTNAME = "http://backend0:8000"
 WS_HOSTNAME = "http://ws:7000"
 WS_URL = "ws://nginx:8080/ws"
 
