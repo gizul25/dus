@@ -23,6 +23,9 @@ router = APIRouter(
     responses={404: {"description": "Not found"}},
 )
 
+# Load balancer can send requests to any REST API server. But we want one timer service to handle all timers for a specific ID hash. So instead we split request processing into REST API, which can be handled by any server, and Kafka side where we reroute requests based on IDs.
+# This has a slight issue that inspecting state of internal timer service, which has async tasks is complicated for each instance.
+
 class Timer(BaseModel):
     id: str = Field(alias="_id")
     trigger_timestamp: datetime = Field(...)
