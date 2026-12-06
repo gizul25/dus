@@ -8,7 +8,6 @@ JWT_ALGORITHM = "HS256"
 
 
 def get_current_user(request: Request, access_token: str | None = Cookie(default=None)):
-
     if access_token is None:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
@@ -21,13 +20,13 @@ def get_current_user(request: Request, access_token: str | None = Cookie(default
     login_mode = token_payload["mode"]
 
     if not isinstance(user_id, str) or login_mode not in ("user", "admin"):
-         raise HTTPException(status_code=401, detail="Invalid token")
+        raise HTTPException(status_code=401, detail="Invalid token")
 
     db = request.app.db
     user = db["users"].find_one({"_id": user_id})
 
     if user is None:
-            raise HTTPException(status_code=401, detail="User not found")
+        raise HTTPException(status_code=401, detail="User not found")
 
     request.state.login_mode = login_mode
     return user

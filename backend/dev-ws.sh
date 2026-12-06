@@ -9,4 +9,4 @@ uv venv .venv-ws --allow-existing
 
 export PYTHONUNBUFFERED=1
 cd app/
-exec uv run uvicorn ws:ws_app --host 0.0.0.0 --port 7000 --reload --reload-dir=/app/backend/app/ws --ws=websockets-sansio
+exec uv run uvicorn ws:ws_app --host 0.0.0.0 --port 7000 --reload --reload-dir=/app/backend/app/ws --log-level trace
