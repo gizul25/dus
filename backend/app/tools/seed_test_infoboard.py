@@ -56,11 +56,6 @@ def add_session(
     started_at: datetime,
     *,
     duration_min: float | None,
-    position: str,
-    temperature_c: float,
-    humidity_pct: float,
-    light: float,
-    extra_periods: list[dict] | None = None,
 ) -> None:
     session_id = str(uuid.uuid4())
 
@@ -68,12 +63,10 @@ def add_session(
         finished_at = None
         status = "online"
         finished_reason = None
-        period_end = max(now - timedelta(minutes=1), started_at + timedelta(seconds=30))
     else:
         finished_at = started_at + timedelta(minutes=duration_min)
         status = "offline"
         finished_reason = "checkout"
-        period_end = finished_at
 
     sessions.append(
         {
@@ -98,20 +91,6 @@ add_session(
     desk_id="D-01",
     started_at=today_hours_ago(4),
     duration_min=None,
-    position="sitting",
-    temperature_c=22.5,
-    humidity_pct=45.0,
-    light=0.50,
-    extra_periods=[
-        {
-            "position": "standing",
-            "started_at": today_hours_ago(2.5),
-            "ended_at": now - timedelta(minutes=1),
-            "temperature_c": 22.7,
-            "humidity_pct": 46.0,
-            "light": 0.52,
-        }
-    ],
 )
 
 # ── Today: D-03 occupied by test-user (20m so far) ─────────────────────
@@ -120,10 +99,6 @@ add_session(
     desk_id="D-03",
     started_at=today_minutes_ago(20),
     duration_min=None,
-    position="sitting",
-    temperature_c=23.0,
-    humidity_pct=42.0,
-    light=0.70,
 )
 
 # ── Today: D-02 two short visits by test-user ──────────────────────────
@@ -132,20 +107,12 @@ add_session(
     desk_id="D-02",
     started_at=today_hours_ago(3),
     duration_min=45,
-    position="sitting",
-    temperature_c=21.8,
-    humidity_pct=50.0,
-    light=0.60,
 )
 add_session(
     user_id="test-user",
     desk_id="D-02",
     started_at=today_hours_ago(1.5),
     duration_min=30,
-    position="standing",
-    temperature_c=22.1,
-    humidity_pct=48.0,
-    light=0.55,
 )
 
 # ── Today: D-05 long session by test-user, split sit + stand ───────────
@@ -154,20 +121,6 @@ add_session(
     desk_id="D-05",
     started_at=today_hours_ago(5),
     duration_min=90,
-    position="sitting",
-    temperature_c=24.0,
-    humidity_pct=55.0,
-    light=0.40,
-    extra_periods=[
-        {
-            "position": "standing",
-            "started_at": today_hours_ago(3.75),
-            "ended_at": today_hours_ago(3),
-            "temperature_c": 24.1,
-            "humidity_pct": 54.0,
-            "light": 0.42,
-        }
-    ],
 )
 
 # ── Week: D-01 extra visit by test-user (3 days ago) ───────────────────
@@ -176,10 +129,6 @@ add_session(
     desk_id="D-01",
     started_at=days_ago(3),
     duration_min=120,
-    position="sitting",
-    temperature_c=21.5,
-    humidity_pct=44.0,
-    light=0.45,
 )
 
 # ── Week: D-04 two visits 5 days ago — two different users ─────────────
@@ -188,20 +137,12 @@ add_session(
     desk_id="D-04",
     started_at=days_ago(5),
     duration_min=180,
-    position="sitting",
-    temperature_c=20.5,
-    humidity_pct=40.0,
-    light=0.30,
 )
 add_session(
     user_id="admin-user",
     desk_id="D-04",
     started_at=days_ago(5.5),
     duration_min=120,
-    position="standing",
-    temperature_c=20.8,
-    humidity_pct=42.0,
-    light=0.35,
 )
 
 # ── Month: D-03 extra visit by admin-user (20 days ago) ────────────────
@@ -210,10 +151,6 @@ add_session(
     desk_id="D-03",
     started_at=days_ago(20),
     duration_min=60,
-    position="sitting",
-    temperature_c=22.0,
-    humidity_pct=46.0,
-    light=0.50,
 )
 
 # ── Month: D-05 extra visit by admin-user (15 days ago) ────────────────
@@ -222,10 +159,6 @@ add_session(
     desk_id="D-05",
     started_at=days_ago(15),
     duration_min=120,
-    position="standing",
-    temperature_c=23.5,
-    humidity_pct=52.0,
-    light=0.45,
 )
 
 
@@ -274,24 +207,3 @@ db["frontend_errors"].insert_many(
     ]
 )
 
-
-# ── Summary ────────────────────────────────────────────────────────────
-
-print("Seed complete.")
-print()
-print(f"  {db['desks'].count_documents({})} desks")
-print(f"  {db['desk_sessions'].count_documents({})} desk sessions")
-print(f"  {db['periods'].count_documents({})} periods")
-print(
-    f"  {db['frontend_errors'].count_documents({'source': 'manual'})} frontend errors"
-)
-print()
-print("Expected state (used_min / unique_users):")
-print("  Desk | Today      | Week       | Month")
-print("  D-01 | 240m / 1u  | 360m / 2u  | 360m / 2u   (occupied)")
-print("  D-02 |  75m / 1u  |  75m / 1u  |  75m / 1u")
-print("  D-03 |  20m / 1u  |  20m / 1u  |  80m / 2u   (occupied)")
-print("  D-04 |   0m / 0u  | 300m / 2u  | 300m / 2u")
-print("  D-05 |  90m / 1u  |  90m / 1u  | 210m / 2u")
-print()
-print("Log in as test-user: user@example.com / test123")

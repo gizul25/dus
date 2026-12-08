@@ -182,6 +182,10 @@ def get_open_session_for_user(db: Database, user_id: str) -> dict | None:
     return db.desk_sessions.find_one({"user_id": user_id, "finished_at": None})
 
 
+def get_all_session_of_user(db: Database, user_id: str) -> list[dict]:
+    return list(db.desk_sessions.find({"user_id": user_id}))
+
+
 def get_open_sessions_for_desk(db: Database, desk_id: str) -> list[dict]:
     return list(db.desk_sessions.find({"desk_id": desk_id, "finished_at": None}))
 

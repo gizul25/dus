@@ -1,11 +1,12 @@
 from datetime import datetime, timezone, timedelta
 from typing import Literal
 
+from pymongo.database import Database
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..dependencies import get_current_user
-from ..desk_sessions import get_open_session_for_user, SessionStatus
+from ..desk_sessions import get_all_session_of_user, get_open_session_for_user, SessionStatus
 
 
 router = APIRouter(prefix="/infoboard", tags=["infoboard"])
@@ -48,6 +49,19 @@ def _timeframe_cutoff(timeframe: Timeframe) -> datetime | None:
     return None
 
 
+def get_tatal_time(db: Database, user_id: str) -> int:
+    now = datetime.now(timezone.utc)
+    time = 0
+    print(len(get_all_session_of_user(db, user_id)))
+    for a in get_all_session_of_user(db, user_id):
+        finished = a["finished_at"] 
+        if finished is None:
+            finished = now
+        time += round((finished.replace(tzinfo=None) - a["started_at"]).total_seconds() / 60.0)
+    
+    return time
+
+
 @router.get("/me", response_model=MeResponse)
 def get_my_stats(request: Request,  current_user: dict = Depends(get_current_user)) -> MeResponse:
     db = request.app.db
@@ -58,8 +72,8 @@ def get_my_stats(request: Request,  current_user: dict = Depends(get_current_use
     return MeResponse(
         user_id=user_id,
         name=f"{current_user.get('first_name', '')} {current_user.get('last_name', '')}".strip(),
-        standing_min=round(16),
-        sitting_min=round(42),
+        standing_min=-1, # missing profiles to display standing time.
+        sitting_min=get_tatal_time(db, user_id),
         desk_id=open_session["desk_id"] if open_session else None,
         status=open_session["status"] if open_session else None,
         session_started_at=open_session["started_at"] if open_session else None,
@@ -135,9 +149,9 @@ def list_desk_stats(request: Request, timeframe: Timeframe = "today") -> list[De
             occupied=desk_id in occupied_ids,
             time_used_min=round(sess.get("time_used_min") or 0.0, 1),
             unique_users=int(sess.get("unique_users") or 0),
-            temperature=20,
-            humidity=0,
-            light=0.75,
+            temperature=-1, # Missing backend connection for enviromental data
+            humidity=-1,    # Missing backend connection for enviromental data
+            light=-1,       # Missing backend connection for enviromental data
             errors=errors.get(desk_id, 0),
             warnings=warnings.get(desk_id, 0),
         ))
