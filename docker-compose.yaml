@@ -17,7 +17,7 @@ services:
     command: ./dev.sh
     ports:
       - 5173:5173
-  backend:
+  backend0:
     build: infra/dev
     volumes:
       - ./:/app
@@ -27,8 +27,26 @@ services:
       MONGODB_URL: mongodb://root:password@database:27017/
       DBNAME: appdb
       JWT_SECRET: tDfPmnb4Cb-EDjp0kk7QEgj7MwbcjliScxwM-QV1R-c
+      INSTANCE_ID: 0
+      INSTANCE_COUNT: 2
+      PYTHONHASHSEED: 338133831
     ports:
-      - 8000:8000
+      - 8000:8000 
+  backend1:
+    build: infra/dev
+    volumes:
+      - ./:/app
+    working_dir: /app/backend
+    command: ./dev-backend.sh
+    environment:
+      MONGODB_URL: mongodb://root:password@database:27017/
+      DBNAME: appdb
+      JWT_SECRET: tDfPmnb4Cb-EDjp0kk7QEgj7MwbcjliScxwM-QV1R-c
+      INSTANCE_ID: 1
+      INSTANCE_COUNT: 2
+      PYTHONHASHSEED: 338133831
+    ports:
+      - 8001:8000
   ws:
     build: infra/dev
     volumes:
@@ -49,7 +67,8 @@ services:
       - 8080:8080
     depends_on:
       - frontend
-      - backend
+      - backend0
+      - backend1
       - ws
   kafka:
     build: infra/dev

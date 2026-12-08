@@ -11,6 +11,7 @@ from .routers import telemetry, desk, user, auth
 
 from .desk_reminder import reminder
 from .routers.admin import users as admin_users, desks as admin_desks
+from .services import timer, kafka
 
 logging.basicConfig(
     level=logging.INFO,
@@ -28,16 +29,23 @@ async def lifespan(app: FastAPI):
     app.db = app.mongo_client[db_name]
     app.db["users"].create_index("email", unique=True)
 
+    await kafka.kafka_producer_start(app)
+    await timer.lifespan_start(app)
+
     logger.info("lifespan ready")
 
-    try:
-        yield
-    finally:
-        logger.info("lifespan closing")
-        app.mongo_client.close()
-        app.mongo_client = None
-        app.db = None
-        logger.info("lifespan closed")
+    yield
+
+    logger.info("lifespan closing")
+
+    await kafka.kafka_consumer_stop_all(app)
+    await kafka.kafka_producer_stop(app)
+    await timer.lifespan_stop(app)
+    app.mongo_client.close()
+    app.mongo_client = None
+    app.db = None
+
+    logger.info("lifespan closed")
 
 
 def make_app(lifespan):
@@ -51,6 +59,7 @@ def make_app(lifespan):
     app.include_router(auth.router)
     app.include_router(admin_users.router)
     app.include_router(admin_desks.router)
+    app.include_router(timer.router)
     
     app.include_router(reminder)
 
