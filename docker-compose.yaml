@@ -30,8 +30,14 @@ services:
       INSTANCE_ID: 0
       INSTANCE_COUNT: 2
       PYTHONHASHSEED: 338133831
+      DESK_REST_API_URL: http://desk-sim:7080
+      DESK_REST_API_KEY: E9Y2LxT4g1hQZ7aD8nR3mWx5P0qK6pV7
+      BACKEND_HOSTNAME: http://nginx:8080/api
+      DEBUGGER: 1
     ports:
-      - 8000:8000 
+      - 8000:8000
+      # Debug port
+      - 5678:5678
   backend1:
     build: infra/dev
     volumes:
@@ -45,6 +51,9 @@ services:
       INSTANCE_ID: 1
       INSTANCE_COUNT: 2
       PYTHONHASHSEED: 338133831
+      DESK_REST_API_URL: http://desk-sim:7080
+      DESK_REST_API_KEY: E9Y2LxT4g1hQZ7aD8nR3mWx5P0qK6pV7
+      BACKEND_HOSTNAME: http://nginx:8080/api
     ports:
       - 8001:8000
   ws:
@@ -77,3 +86,10 @@ services:
     command: ./infra/kafka/dev.sh
     ports:
       - 9092:9092
+  desk-sim:
+    build: infra/dev
+    volumes:
+      - ./:/app
+    command: ./infra/desk-sim.sh
+    ports:
+      - 7080:7080

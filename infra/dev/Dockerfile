@@ -12,7 +12,6 @@ usermod -aG sudo user
 chsh -s /bin/bash user
 EOF
 
-
 USER user
 WORKDIR /app
 
@@ -43,5 +42,12 @@ WORKDIR /app
 RUN <<EOF
 sudo apt install -y libatk1.0-0 libatk-bridge2.0-0 xorg libxkbcommon0
 EOF
+
+WORKDIR /home/user
+RUN <<EOF
+sudo apt install -y git
+git clone https://source.coderefinery.org/sdm-edu/wifi2ble-box-simulator.git
+EOF
+WORKDIR /app
 
 CMD ["/bin/bash", "-c", "trap : TERM INT; sleep infinity & wait"]
