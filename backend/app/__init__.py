@@ -6,7 +6,6 @@ import pymongo
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .dependencies import get_current_user
 from .routers import telemetry, desk, user, auth
 
 from .desk_reminder import reminder
@@ -42,6 +41,7 @@ async def lifespan(app: FastAPI):
     await kafka.kafka_consumer_stop_all(app)
     await kafka.kafka_producer_stop(app)
     await timer.lifespan_stop(app)
+    await desk_data_ingestion.lifespan_stop(app)
     app.mongo_client.close()
     app.mongo_client = None
     app.db = None
