@@ -12,15 +12,15 @@ class DeskProfile(BaseModel):
     id: str = Field(alias="_id")
     user_id: str
     name: str = Field(..., min_length=1)
-    desk_height: int = Field(..., gt=0)
+    desk_height_mm: int = Field(..., gt=0)
 
 class DeskProfileCreate(BaseModel):
     name: str = Field(..., min_length=1)
-    desk_height: int = Field(..., gt=0)
+    desk_height_mm: int = Field(..., gt=0)
 
 class DeskProfileUpdate(BaseModel):
     name: str = Field(..., min_length=1)
-    desk_height: int = Field(..., gt=0)
+    desk_height_mm: int = Field(..., gt=0)
 
 @router.get("/", response_model=list[DeskProfile])
 def get_desk_profiles(request: Request, current_user: dict = Depends(get_current_user), offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=100)):
@@ -46,7 +46,7 @@ async def create_desk_profile(request: Request, profile: DeskProfileCreate, curr
         "_id": str(uuid.uuid4()),
         "user_id": current_user["_id"],
         "name": profile.name,
-        "desk_height": profile.desk_height,
+        "desk_height_mm": profile.desk_height_mm,
     }
 
     await run_in_threadpool(col.insert_one, document)
@@ -72,7 +72,7 @@ async def update_desk_profile(profile_id: str, request: Request, profile: DeskPr
     await run_in_threadpool(
         col.update_one,
         query,
-        {"$set": {"name": profile.name, "desk_height": profile.desk_height}}
+        {"$set": {"name": profile.name, "desk_height_mm": profile.desk_height_mm}}
     )
     desk_updated = await run_in_threadpool(col.find_one, query)
 
@@ -123,7 +123,7 @@ async def publish_profile_event(request: Request, topic: str, profile_id: str, p
     else:
         value = payload.encode("utf-8")
 
-    await request.app.producer.send_and_wait(
+    await request.app.producer.send(
         topic,
         key=key,
         value=value
