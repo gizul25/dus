@@ -20,8 +20,10 @@
 	let colors: string[] = $state([]);
 
 	function getCssColors(variableNames: string[]): string[] {
-		if (typeof window === 'undefined') return [];
-
+		if (typeof window === 'undefined') {
+			return [];
+		}
+		
 		const styles = getComputedStyle(document.documentElement);
 		return variableNames.map((name) => styles.getPropertyValue(name).trim()).filter(Boolean);
 	}
