@@ -11,7 +11,7 @@ from .routers import telemetry, desk, user, auth
 
 from .desk_reminder import reminder
 from .routers.admin import users as admin_users, desks as admin_desks
-from .services import timer, kafka
+from .services import desk_profile, timer, kafka
 
 logging.basicConfig(
     level=logging.INFO,
@@ -60,6 +60,7 @@ def make_app(lifespan):
     app.include_router(admin_users.router)
     app.include_router(admin_desks.router)
     app.include_router(timer.router)
+    app.include_router(desk_profile.router)
     
     app.include_router(reminder)
 
