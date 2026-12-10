@@ -89,7 +89,7 @@ async def process_kafka_messages(app: FastAPI, consumer: AIOKafkaConsumer):
             case 'timer_delete':
                 id = msg.value.decode('utf-8')
                 logger.info(f'timer_delete: {id}')
-                app.timer_instance.timer_delete(obj['_id'])
+                app.timer_instance.timer_delete(id)
 
 async def on_timer_triggered(app: FastAPI, id):
     logger.info(f'on_timer_triggered {id}')
