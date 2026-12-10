@@ -11,12 +11,7 @@ from .routers import infoboard, telemetry, desk, user, auth, desk_sessions
 
 from .desk_reminder import reminder
 from .routers.admin import users as admin_users, desks as admin_desks
-from .ws import ws_app
-
-try:
-    from .ws import ws_app
-except ModuleNotFoundError:
-    ws_app = None
+from .services import timer, kafka
 
 logging.basicConfig(
     level=logging.INFO,
@@ -42,17 +37,23 @@ async def lifespan(app: FastAPI):
         partialFilterExpression={"finished_at": None},
         name="one_open_session_per_user",
     )
+    await kafka.kafka_producer_start(app)
+    await timer.lifespan_start(app)
 
     logger.info("lifespan ready")
 
-    try:
-        yield
-    finally:
-        logger.info("lifespan closing")
-        app.mongo_client.close()
-        app.mongo_client = None
-        app.db = None
-        logger.info("lifespan closed")
+    yield
+
+    logger.info("lifespan closing")
+
+    await kafka.kafka_consumer_stop_all(app)
+    await kafka.kafka_producer_stop(app)
+    await timer.lifespan_stop(app)
+    app.mongo_client.close()
+    app.mongo_client = None
+    app.db = None
+
+    logger.info("lifespan closed")
 
 
 def make_app(lifespan):
@@ -68,6 +69,7 @@ def make_app(lifespan):
     app.include_router(admin_users.router)
     app.include_router(admin_desks.router)
     app.include_router(infoboard.router)
+    app.include_router(timer.router)
     
     app.include_router(reminder)
 

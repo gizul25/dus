@@ -1,0 +1,1 @@
+# https://stackoverflow.com/a/50169991 (basically need to create empty __init__.py for pytest to work due to how it handles Python modules)
