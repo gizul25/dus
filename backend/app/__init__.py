@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .routers import telemetry, desk, user, auth
 
 from .desk_reminder import reminder
-from .routers.admin import users as admin_users, desks as admin_desks
+from .routers.admin import users as admin_users
 from .services import timer, kafka, desk_data_ingestion
 
 logging.basicConfig(
@@ -59,7 +59,7 @@ def make_app(lifespan):
     app.include_router(desk.router)
     app.include_router(auth.router)
     app.include_router(admin_users.router)
-    app.include_router(admin_desks.router)
+    # app.include_router(admin_desks.router)
     app.include_router(timer.router)
     
     app.include_router(reminder)
