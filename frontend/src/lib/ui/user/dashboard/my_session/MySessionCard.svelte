@@ -1,0 +1,46 @@
+<script lang="ts">
+	import Button from '#lib/components/ui/button/button.svelte';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import Separator from '../../../../components/ui/separator/separator.svelte';
+	import AvailabilitySelect from './AvailabilitySelect.svelte';
+	import CheckInDialog from './CheckInDialog.svelte';
+
+	let { isCheckedIn = $bindable() } = $props();
+	let checkInDialogOpen = $state(false);
+</script>
+
+<Card.Root class="h-full gap-2 py-2">
+	<Card.Header class="border-b [.border-b]:pb-2">
+		<Card.Title class="text-base font-medium">My Session</Card.Title>
+	</Card.Header>
+	<Card.Content class="flex flex-1 flex-col justify-center gap-4 py-2">
+		{#if isCheckedIn}
+			<div class="flex flex-col items-center gap-1">
+				<p class="text-sm text-muted-foreground">Checked in at</p>
+				<p class="text-2xl font-semibold">Desk B019</p>
+			</div>
+			<Separator />
+			<div class="flex items-center justify-between gap-2">
+				<p class="text-sm text-muted-foreground">Session time</p>
+				<p class="tabular-num text-xl font-semibold">08:23</p>
+			</div>
+			<div class="flex items-center justify-between gap-2">
+				<p class="text-sm text-muted-foreground">Availability</p>
+				<AvailabilitySelect />
+			</div>
+		{:else}
+			<div class="flex flex-col items-center gap-2">
+				<p class="text-2xl font-semibold">No active session</p>
+				<p>Check in to a desk to start your session.</p>
+			</div>
+		{/if}
+	</Card.Content>
+	<Card.Footer class="justify-center p-2">
+		{#if isCheckedIn}
+			<Button onclick={() => (isCheckedIn = false)} variant="outline" class="">Check out</Button>
+		{:else}
+			<Button onclick={() => (checkInDialogOpen = true)} class="">Check in</Button>
+		{/if}
+	</Card.Footer>
+</Card.Root>
+<CheckInDialog bind:isCheckedIn bind:open={checkInDialogOpen} />
