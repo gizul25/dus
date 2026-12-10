@@ -52,7 +52,6 @@ def _timeframe_cutoff(timeframe: Timeframe) -> datetime | None:
 def get_tatal_time(db: Database, user_id: str) -> int:
     now = datetime.now(timezone.utc)
     time = 0
-    print(len(get_all_session_of_user(db, user_id)))
     for a in get_all_session_of_user(db, user_id):
         finished = a["finished_at"] 
         if finished is None:
