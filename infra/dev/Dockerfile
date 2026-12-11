@@ -12,7 +12,6 @@ usermod -aG sudo user
 chsh -s /bin/bash user
 EOF
 
-
 USER user
 WORKDIR /app
 
