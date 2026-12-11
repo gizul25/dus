@@ -5,6 +5,7 @@
 	import Separator from '#lib/components/ui/separator/separator.svelte';
 	import { setDesiredDeskHeight } from '#lib/api/admin/desks.ts';
 
+	// TODO: fetch DB for these. Need desk session tho
 	const deskId = '3f457c7f-5d52-4767-89a9-459ed8a8ef5f';
 	const initialHeight = 75;
 	const minHeight = 60;

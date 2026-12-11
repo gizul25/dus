@@ -1,16 +1,16 @@
-from contextlib import asynccontextmanager
 import logging
 import os
+from contextlib import asynccontextmanager
 
 import pymongo
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .routers import infoboard, telemetry, desk, user, auth, desk_sessions
-
 from .desk_reminder import reminder
+from .routers import auth, desk, infoboard, telemetry, user
 from .routers.admin import users as admin_users
-from .services import timer, kafka, desk_data_ingestion, desk as service_desk, desk_profile
+from .services import desk as service_desk
+from .services import desk_data_ingestion, desk_profile, desk_session, kafka, timer
 
 logging.basicConfig(
     level=logging.INFO,
@@ -63,7 +63,7 @@ def make_app(lifespan):
         lifespan=lifespan,
     )
 
-    app.include_router(desk_sessions.router) 
+    app.include_router(desk_session.router) 
     app.include_router(telemetry.router)
     app.include_router(user.router)
     app.include_router(desk.router)

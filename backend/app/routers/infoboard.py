@@ -1,13 +1,18 @@
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from pymongo.database import Database
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
+from pymongo.database import Database
 
 from ..dependencies import get_current_user
-from ..desk_sessions import get_all_session_of_user, get_open_session_for_user, SessionStatus
 
+# TODO: use REST API for service separation
+from ..services.desk_session.desk_sessions import (
+    SessionStatus,
+    get_all_session_of_user,
+    get_open_session_for_user,
+)
 
 router = APIRouter(prefix="/infoboard", tags=["infoboard"])
 
