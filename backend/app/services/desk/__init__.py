@@ -11,39 +11,25 @@ from fastapi import (
     HTTPException,
     Query,
     Request,
-    run_in_threadpool,
     status,
 )
+from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from pymongo.collection import Collection
 
 from ..kafka import kafka_consumer_add, kafka_send_event
-from .height_control import HeightControl, HeightControlInterface
+from .height_control import Desk, HeightControl, HeightControlIntegration
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(
-    prefix="/admin/desks",
-    tags=["admin"],
+    prefix="/desks",
+    tags=["desks"],
     # TODO: Reintroduce once supports server auth
     # dependencies=[Depends(get_current_admin)],
     responses={404: {"description": "Not found"}},
 )
-
-
-class Desk(BaseModel):
-    id: str = Field(default_factory=uuid.uuid4, alias="_id")
-    name: str = Field(...)
-    desk_rest_id: str = Field(...)
-    min_height_mm: int = Field(...)
-    max_height_mm: int = Field(...)
-    desk_category_id: str = Field(...)
-    # TODO: update docs
-    # None means no automatic height control
-    desired_desk_height_mm: int | None = Field(...)
-    current_desk_profile_id: str | None = Field(...)
-    desired_desk_profile_id: str | None = Field(...)
 
 
 class DeskCreate(BaseModel):
@@ -77,7 +63,7 @@ class UserNotFoundException(Exception):
         super().__init__(f"User not found: {user_id}")
 
 
-class HeightControlInterfaceReal(HeightControlInterface):
+class HeightControlIntegrationReal(HeightControlIntegration):
     def __init__(self, app: FastAPI):
         self.app = app
 
@@ -107,7 +93,7 @@ class HeightControlInterfaceReal(HeightControlInterface):
 
 
 async def lifespan_start(app: FastAPI):
-    integration = HeightControlInterfaceReal(app)
+    integration = HeightControlIntegrationReal(app)
     app.height_control = HeightControl(app.db, integration)
     app.ws_hostname = "http://ws:7000"
     consumer = AIOKafkaConsumer(
@@ -185,7 +171,7 @@ async def get_desks(
     limit: int = Query(100, ge=1, le=100),
 ):
     col: Collection = request.app.db.desks
-    desks = list(col.find(limit=limit, offset=offset))
+    desks = list(col.find(limit=limit, skip=offset))
     return desks
 
 
@@ -207,7 +193,7 @@ async def create_desk(request: Request, desk_create: DeskCreate = Body(...)):
     desk = Desk(
         _id=str(uuid.uuid4()),
         name=desk_create.name,
-        desk_rest_api_id=desk_create.desk_rest_api_id,
+        desk_rest_id=desk_create.desk_rest_id,
         min_height_mm=desk_create.min_height_mm,
         max_height_mm=desk_create.max_height_mm,
         desk_category_id=desk_create.desk_category_id,
@@ -238,15 +224,16 @@ async def update_desk(id: str, request: Request, desk: DeskUpdate = Body(...)):
             detail="Cannot set desired desk profile through update desk API endpoint. Use dedicated endpoint instead.",
         )
 
-    return await _update_desk(id, request, desk)
+    return await _update_desk(request.app, id, desk)
 
 
-async def _update_desk(app: FastAPI, id: str, desk: DeskUpdate):
+async def _update_desk(app: FastAPI, id: str, desk: DeskUpdate) -> Desk:
     desk = jsonable_encoder(desk)
     col = app.db.desks
 
     # Multiple consecutive DB queries and writes, might have rare race conditions
     old_desk = await run_in_threadpool(col.find_one, {"_id": id})
+    # TODO: only update passed in fields
     update_result = await run_in_threadpool(col.update_one, {"_id": id}, {"$set": desk})
 
     if update_result.modified_count == 0:
@@ -267,6 +254,7 @@ async def _update_desk(app: FastAPI, id: str, desk: DeskUpdate):
         {"old_desk_data": old_desk, "new_desk_data": existing_desk},
     )
 
+    logger.info(f"existing_desk: {existing_desk}")
     return existing_desk
 
 

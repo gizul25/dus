@@ -1,14 +1,29 @@
 import logging
+import uuid
 
-from fastapi import run_in_threadpool
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, Field
 from pymongo.database import Database
-
-from . import Desk
 
 logger = logging.getLogger(__name__)
 
 FORCE_HEIGHT_API_UPDATES = True
 IS_TARGET_REACHED_THRESHOLD = 5
+PROFILE_TARGET_RANGE = 5
+
+
+class Desk(BaseModel):
+    id: str = Field(default_factory=uuid.uuid4, alias="_id")
+    name: str = Field(...)
+    desk_rest_id: str = Field(...)
+    min_height_mm: int = Field(...)
+    max_height_mm: int = Field(...)
+    desk_category_id: str = Field(...)
+    # TODO: update docs
+    # None means no automatic height control
+    desired_desk_height_mm: int | None = Field(...)
+    current_desk_profile_id: str | None = Field(...)
+    desired_desk_profile_id: str | None = Field(...)
 
 
 class DeskNotFoundException(Exception):
@@ -25,7 +40,7 @@ class DeskHeightOutOfBounds(Exception):
         )
 
 
-class HeightControlInterface:
+class HeightControlIntegration:
     async def set_desk_height(self, desk_id: str, desired_desk_height_mm: int):
         raise NotImplementedError
 
@@ -37,9 +52,9 @@ class HeightControlInterface:
 
 
 class HeightControl:
-    def __init__(self, db: Database, interface: HeightControlInterface):
+    def __init__(self, db: Database, integration: HeightControlIntegration):
         self.db = db
-        self.interface = interface
+        self.integration = integration
 
     # desired_desk_height_mm for Desk entity should only be modified through this method
     async def set_desk_desired_height(
@@ -54,8 +69,6 @@ class HeightControl:
                 desk.min_height_mm, desk.max_height_mm, desired_desk_height_mm
             )
 
-        # Set desk height in DB, update DB, if it's same skip other parts
-        # TODO: does it work?
         update_result = await run_in_threadpool(
             self.db.desks.update_one,
             {"_id": desk.id},
@@ -69,27 +82,49 @@ class HeightControl:
 
         if not is_new_height and not FORCE_HEIGHT_API_UPDATES:
             return
-        
+
         if is_new_height:
-            await run_in_threadpool(
-                self.db.desks.update_one,
-                {"_id": desk.id},
-                {"$set": {"current_desk_profile_id": None}},
+            await self._update_current_desk_profile_validity(
+                desk, desired_desk_height_mm
             )
 
+        if (
+            is_new_height
+            and desired_desk_height_mm is None
+            and desk.desired_desk_profile_id is not None
+        ):
+            update_result = await run_in_threadpool(
+                self.db.desks.update_one,
+                {"_id": desk.id},
+                {
+                    "$set": {
+                        "desired_desk_profile_id": None,
+                    }
+                },
+            )
+            assert update_result.modified_count != 0
+            # Update locally to prevent refetching
+            desk.desired_desk_profile_id = None
+
         logger.debug(f"Interface asking to set {desired_desk_height_mm} for {desk.id}")
-        if desired_desk_height_mm is None:
-            await self.interface.set_desk_height(desk.id, desired_desk_height_mm)
+        if desired_desk_height_mm is not None:
+            await self.integration.set_desk_height(desk.id, desired_desk_height_mm)
 
         # For now, use term "changed" as unhandled change, and "updated" for already handled change
         if is_new_height:
-            await self.interface.send_event(
+            await self.integration.send_event(
                 "desk_desired_desk_height_updated", desk.id, str(desired_desk_height_mm)
             )
 
     async def set_desired_desk_profile(
         self, desk_id: str, desired_desk_profile_id: str
     ):
+        # First get desk profile, then update. It could be that desk profile doesn't exist,
+        # and we would set it immediately
+        desk_height_mm = await self.integration.get_desk_profile_height(
+            desired_desk_profile_id
+        )
+
         update_result = await run_in_threadpool(
             self.db.desks.update_one,
             {"_id": desk_id},
@@ -99,51 +134,82 @@ class HeightControl:
                 }
             },
         )
+
         if update_result.modified_count == 0:
-            logger.warning(f"Tried setting desired desk profile for {desk_id}, nothing changed")
+            logger.warning(
+                f"Tried setting desired desk profile for {desk_id}, nothing changed"
+            )
             return
 
-        desk_height_mm = await self.interface.get_desk_profile_height(
-            desired_desk_profile_id
-        )
-
-        desk = await run_in_threadpool(self.db.desks.find_one, {"_id": desk_id})
-        desk = Desk(desk)
-        if desk is None:
-            raise DeskNotFoundException(desk_id)
+        desk = await self.get_desk(desk_id)
         await self.set_desk_desired_height(desk, desk_height_mm)
 
-        self.interface.send_event(
-            "desk_desired_desk_height_updated", desk.id, str(desired_desk_profile_id)
+        await self.integration.send_event(
+            "desk_desired_desk_profile_updated", desk.id, str(desired_desk_profile_id)
         )
+
+    async def _update_current_desk_profile_validity(
+        self, desk: Desk, desk_height_mm: int | None
+    ):
+        if desk.current_desk_profile_id is None:
+            return
+        if desk_height_mm is None:
+            return
+
+        desk_profile_height_mm = await self.integration.get_desk_profile_height(
+            desk.current_desk_profile_id
+        )
+        if abs(desk_profile_height_mm - desk_height_mm) <= PROFILE_TARGET_RANGE:
+            return
+
+        await run_in_threadpool(
+            self.db.desks.update_one,
+            {"_id": desk.id},
+            {"$set": {"current_desk_profile_id": None}},
+        )
+        # Update locally to prevent refetching
+        desk.current_desk_profile_id = None
 
     async def on_desk_height_changed(self, desk_id: str, new_desk_height_mm: int):
         logger.info(f"on_desk_height_changed: {desk_id}, {new_desk_height_mm}")
 
-        desk = await run_in_threadpool(self.db.desks.find_one, {"_id": desk_id})
-        desk = Desk(desk)
-        if desk is None:
-            raise DeskNotFoundException(desk_id)
+        desk = await self.get_desk(desk_id)
+
+        await self._update_current_desk_profile_validity(desk, new_desk_height_mm)
 
         if (
-            abs(desk.desired_desk_height_mm - new_desk_height_mm)
+            desk.desired_desk_height_mm is not None
+            and abs(desk.desired_desk_height_mm - new_desk_height_mm)
             <= IS_TARGET_REACHED_THRESHOLD
         ):
             logger.info(
                 f"Desired desk height threshold {desk.desired_desk_height_mm} reached for {desk_id} with new height {new_desk_height_mm}"
             )
-            update_result = await run_in_threadpool(
-                self.db.desks.update_one,
-                {"_id": desk_id},
-                {
-                    "$set": {
-                        "current_desk_profile_id": desk.pending_desk_profile_id,
-                        "pending_desk_profile_id": None,
-                    }
-                },
-            )
-            assert update_result.modified_count != 0
+
+            if desk.desired_desk_profile_id is not None:
+                update_result = await run_in_threadpool(
+                    self.db.desks.update_one,
+                    {"_id": desk_id},
+                    {
+                        "$set": {
+                            "current_desk_profile_id": desk.desired_desk_profile_id,
+                            "desired_desk_profile_id": None,
+                        }
+                    },
+                )
+                assert update_result.modified_count != 0
+                # Update locally to prevent refetching
+                desk.current_desk_profile_id = desk.desired_desk_profile_id
+                desk.desired_desk_profile_id = None
 
             await self.set_desk_desired_height(desk, None)
         elif FORCE_HEIGHT_API_UPDATES:
             await self.set_desk_desired_height(desk, desk.desired_desk_height_mm)
+
+    async def get_desk(self, desk_id: str) -> Desk:
+        desk = await run_in_threadpool(self.db.desks.find_one, {"_id": desk_id})
+        if desk is None:
+            raise DeskNotFoundException(desk_id)
+
+        desk = Desk(**desk)
+        return desk
