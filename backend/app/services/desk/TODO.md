@@ -1,7 +1,5 @@
-- [x] Update frontend
-- [ ] Integrate with desk data ingestion
-- [ ] Update E2E tests
 - [ ] Connect it up with other services
     - [ ] User service
     - [ ] Frontend dashboard
+    - [ ] Desk data ingestion
     - [ ] Desk profile service
