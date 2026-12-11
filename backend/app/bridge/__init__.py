@@ -1,11 +1,18 @@
 import asyncio
-from fastapi import FastAPI
+import logging
+import os
+from fastapi import FastAPI, Request, Response
 from contextlib import asynccontextmanager
-from .mqtt_kafka_bridge import Bridge, SensorReading
+from .mqtt_kafka_bridge import Bridge, SensorReading, SensorPacket
+from pydantic import ValidationError
+import struct
+import parse
 
+# cert_path = "app/bridge/certs/dus.test.com"
+cert_path = f"app/bridge/certs/{os.environ["MQTT_SERVER"]}"
+pico_sensor_topic = "pico/{}/sensors"
 
-cert_path = "app/bridge/certs/dus.test.com"
-
+logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
@@ -21,35 +28,30 @@ bridge = Bridge(cert_path, loop)
 
 fast_mqtt = bridge.mqtt
 
-@fast_mqtt.on_connect()
-def connect(client, flags, rc, properties):
-    fast_mqtt.client.subscribe("mqtt")  # subscribing mqtt topic
-    print("Connected: ", client, flags, rc, properties)
+latest_payload: dict[str, bytes] = {}
+latest:dict[str, SensorReading] = {}
 
 
-@fast_mqtt.on_message()
-async def message(client, topic, payload, qos, properties):
-    print("Received message: ", topic, payload.decode(), qos, properties)
-    return 0
+@fast_mqtt.subscribe("pico/+/sensors", qos=1)
+async def sensor_reading(client, topic, payload, qos, properties):
+    print("Received payload: ", topic, payload)
+
+    pico_board = parse.parse(topic, pico_sensor_topic)
+    
+    latest_payload[pico_board] = payload
+
+    try:
+        fmt = "<fff"
+        fmt_size = struct.calcsize(fmt)
+        p = SensorPacket()
+        p.t, p.h, p.b = struct.unpack(fmt, payload[:fmt_size])
+        latest[pico_board] = SensorReading.model_validate({'temperature': p.t, 'humidity': p.h, 'brightness': p.b})
+    except ValidationError as e:
+        print(e)
+        
+    print("Sensor reading: ", pico_board, latest[pico_board])
 
 
-@fast_mqtt.subscribe("my/mqtt/topic/#")
-async def message_to_topic(client, topic, payload, qos, properties):
-    print("Received message to specific topic: ", topic, payload.decode(), qos, properties)
-
-
-@fast_mqtt.on_disconnect()
-def disconnect(client, packet, exc=None):
-    print("Disconnected")
-
-
-@fast_mqtt.on_subscribe()
-def subscribe(client, mid, qos, properties):
-    print("subscribed", client, mid, qos, properties)
-
-
-@bridge_app.get("/")
-async def func():
-    fast_mqtt.publish("mqtt", "Hello from Fastapi")  # publishing mqtt topic
-
-    return {"result": True, "message": "Published"}
+""" @bridge_app.get("/readings")
+async def get_readings() -> dict[str, SensorReading]:
+    return latest """
