@@ -1,0 +1,12 @@
+- https://fastapi.tiangolo.com/tutorial/body-updates/
+- https://fastapi.tiangolo.com/async/#very-technical-details
+- https://pydantic.dev/docs/validation/2.7/concepts/models/
+- https://docs.python.org/3/library/unittest.mock-examples.html
+- https://docs.pytest.org/en/stable/how-to/monkeypatch.html
+- https://docs.pytest.org/en/stable/how-to/assert.html
+- https://docs.python.org/3/tutorial/errors.html
+- https://stackoverflow.com/questions/1319615/how-do-i-declare-custom-exceptions-in-modern-python
+- https://stackoverflow.com/questions/75074339/vscode-python-remote-debugging-suddenly-not-working
+- https://github.com/microsoft/debugpy
+- https://github.com/microsoft/debugpy/wiki/API-Reference
+- https://docs.python.org/3/tutorial/modules.html

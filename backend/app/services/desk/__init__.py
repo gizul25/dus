@@ -41,14 +41,11 @@ class DeskCreate(BaseModel):
 
 
 class DeskUpdate(BaseModel):
-    name: str | None
-    desk_rest_id: str | None
-    min_height_mm: int | None
-    max_height_mm: int | None
-    desk_category_id: str | None
-    desired_desk_height_mm: int | None
-    current_desk_profile_id: str | None
-    desired_desk_profile_id: str | None
+    name: str
+    desk_rest_id: str
+    min_height_mm: int
+    max_height_mm: int
+    desk_category_id: str
 
 
 class InvalidAPIResponseException(Exception):
@@ -213,27 +210,11 @@ async def create_desk(request: Request, desk_create: DeskCreate = Body(...)):
 
 @router.put("/{id}", response_model=Desk)
 async def update_desk(id: str, request: Request, desk: DeskUpdate = Body(...)):
-    if desk.desired_desk_height_mm is not None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot set desired desk height through update desk API endpoint. Use dedicated endpoint instead.",
-        )
-    if desk.desired_desk_profile_id is not None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot set desired desk profile through update desk API endpoint. Use dedicated endpoint instead.",
-        )
-
-    return await _update_desk(request.app, id, desk)
-
-
-async def _update_desk(app: FastAPI, id: str, desk: DeskUpdate) -> Desk:
     desk = jsonable_encoder(desk)
-    col = app.db.desks
+    col = request.app.db.desks
 
     # Multiple consecutive DB queries and writes, might have rare race conditions
     old_desk = await run_in_threadpool(col.find_one, {"_id": id})
-    # TODO: only update passed in fields
     update_result = await run_in_threadpool(col.update_one, {"_id": id}, {"$set": desk})
 
     if update_result.modified_count == 0:
@@ -248,7 +229,7 @@ async def _update_desk(app: FastAPI, id: str, desk: DeskUpdate) -> Desk:
         )
 
     await kafka_send_event(
-        app,
+        request.app,
         "desk_updated",
         id,
         {"old_desk_data": old_desk, "new_desk_data": existing_desk},
@@ -269,7 +250,6 @@ async def delete_desk(id: str, request: Request):
         )
 
     await kafka_send_event(request.app, "desk_deleted", id, id)
-
 
 @router.put("/{id}/desired_desk_height", status_code=status.HTTP_204_NO_CONTENT)
 async def set_desired_desk_height(

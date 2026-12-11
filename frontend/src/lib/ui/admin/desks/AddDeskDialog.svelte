@@ -26,6 +26,26 @@
 					<Label for="name-1">Name</Label>
 					<Input id="name-1" name="name" bind:value={desk.name} />
 				</Field.Field>
+				<Field.Field>
+					<Label for="desk-rest-id-1">Desk REST ID</Label>
+					<Input id="desk-rest-id-1" name="desk-rest-id" bind:value={desk.desk_rest_id} />
+				</Field.Field>
+				<Field.Field>
+					<Label for="min-height-mm-1">Min height (in mm)</Label>
+					<Input id="min-height-mm-1" name="min-height-mm" bind:value={desk.min_height_mm} />
+				</Field.Field>
+				<Field.Field>
+					<Label for="max-height-mm-1">Max height (in mm)</Label>
+					<Input id="max-height-mm-1" name="max-height-mm" bind:value={desk.max_height_mm} />
+				</Field.Field>
+				<Field.Field>
+					<Label for="desk-category-id-1">Desk category ID</Label>
+					<Input
+						id="desk-category-id-1"
+						name="desk-category-id"
+						bind:value={desk.desk_category_id}
+					/>
+				</Field.Field>
 			</Field.Group>
 			<Dialog.Footer>
 				<Dialog.Close type="button" class={buttonVariants({ variant: 'outline' })}>

@@ -236,6 +236,82 @@ async def test_height_control_get_desk(test_setup):
 
 
 @pytest.mark.anyio
+async def test_desk_put(client, test_admin):
+    await test_login_as_admin(client, test_admin)
+
+    response = await client.post(
+        "/desks/",
+        json={
+            "name": "desk1",
+            "desk_rest_id": "1-2-3-4",
+            "min_height_mm": 0,
+            "max_height_mm": 2000,
+            "desk_category_id": "cat1",
+        },
+    )
+    print(response.text)
+    assert response.status_code == 201
+    desk_id = response.json()
+    assert desk_id != ""
+
+    response = await client.get(f"/desks/{desk_id}")
+    assert response.status_code == 200
+    assert response.json()["name"] == "desk1"
+
+    # Needs to be full properties, as it replaces
+    response = await client.put(
+        f"/desks/{desk_id}",
+        json={
+            "name": "desknew",
+            "desk_rest_id": "1-2-3-4",
+            "min_height_mm": 0,
+            "max_height_mm": 2000,
+            "desk_category_id": "cat1",
+        },
+    )
+    print(response.text)
+    assert response.status_code == 200
+    assert response.json()["name"] == "desknew"
+
+
+@pytest.mark.anyio
+async def test_desk_put_fail(client, test_admin):
+    await test_login_as_admin(client, test_admin)
+
+    response = await client.post(
+        "/desks/",
+        json={
+            "name": "desk1",
+            "desk_rest_id": "1-2-3-4",
+            "min_height_mm": 0,
+            "max_height_mm": 2000,
+            "desk_category_id": "cat1",
+        },
+    )
+    print(response.text)
+    assert response.status_code == 201
+    desk_id = response.json()
+    assert desk_id != ""
+
+    response = await client.get(f"/desks/{desk_id}")
+    assert response.status_code == 200
+    assert response.json()["name"] == "desk1"
+
+    response = await client.put(
+        f"/desks/{desk_id}",
+        json={
+            "name": "desknew",
+        },
+    )
+    print(response.text)
+    assert response.status_code == 422
+
+    response = await client.get(f"/desks/{desk_id}")
+    assert response.status_code == 200
+    assert response.json()["name"] == "desk1"
+
+
+@pytest.mark.anyio
 async def test_height_control_height_set(test_setup):
     db, integration, hc = test_setup
 
@@ -749,75 +825,3 @@ async def test_height_control_height_changed_profile_stopped(test_setup, monkeyp
     assert desk["desired_desk_height_mm"] == None
     assert desk["desired_desk_profile_id"] == None
     assert desk["current_desk_profile_id"] == None
-
-
-# TODO: fix
-# @pytest.mark.anyio
-# async def test_desk_put(client, test_admin):
-#     await test_login_as_admin(client, test_admin)
-
-#     response = await client.post(
-#         "/desks/",
-#         json={
-#             "name": "desk1",
-#             "desk_rest_id": "1-2-3-4",
-#             "min_height_mm": 0,
-#             "max_height_mm": 2000,
-#             "desk_category_id": "cat1",
-#         },
-#     )
-#     print(response.text)
-#     assert response.status_code == 201
-#     desk_id = response.json()
-#     assert desk_id != ""
-
-#     response = await client.get(f"/desks/{desk_id}")
-#     assert response.status_code == 200
-#     assert response.json()["name"] == "desk1"
-
-#     response = await client.put(
-#         f"/desks/{desk_id}",
-#         json={
-#             "name": "desknew",
-#         },
-#     )
-#     print(response.text)
-#     assert response.status_code == 200
-#     assert response.json()["name"] == "desknew"
-
-# TODO: fix
-# @pytest.mark.anyio
-# async def test_desk_put_fail(client, test_admin):
-#     await test_login_as_admin(client, test_admin)
-
-#     response = await client.post(
-#         "/desks/",
-#         json={
-#             "name": "desk1",
-#             "desk_rest_id": "1-2-3-4",
-#             "min_height_mm": 0,
-#             "max_height_mm": 2000,
-#             "desk_category_id": "cat1",
-#         },
-#     )
-#     print(response.text)
-#     assert response.status_code == 201
-#     desk_id = response.json()
-#     assert desk_id != ""
-
-#     response = await client.get(f"/desks/{desk_id}")
-#     assert response.status_code == 200
-#     assert response.json()["name"] == "desk1"
-
-#     response = await client.put(f"/desks/{desk_id}", json={})
-#     print(response.text)
-#     assert response.status_code == 422
-
-#     response = await client.get(f"/desks/{desk_id}")
-#     assert response.status_code == 200
-#     assert response.json()["name"] == "desk1"
-
-# TODO: test blocked put properties
-# TODO: test that kafka messages were pushed
-
-# TODO: test
