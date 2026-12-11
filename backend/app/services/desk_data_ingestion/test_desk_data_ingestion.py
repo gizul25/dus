@@ -87,7 +87,7 @@ class MockIntegration(DeskDataIngestionIntegration):
         self.timer_id += 1
         return str(self.timer_id)
     
-    def get_desk_rest_id(self, desk_id: str):
+    async def get_desk_rest_id(self, desk_id: str):
         return self.desks[desk_id]
     
     async def get_desk_data(self, desk_rest_id: str):

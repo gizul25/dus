@@ -45,10 +45,13 @@ class DeskDataIngestionIntegration:
     async def create_timer(self, timestamp: datetime):
         raise NotImplementedError
     
-    def get_desk_rest_id(self, desk_id: str):
+    async def get_desk_rest_id(self, desk_id: str):
         raise NotImplementedError
     
     async def get_desk_data(self, desk_rest_id: str):
+        raise NotImplementedError
+    
+    async def send_event(self, topic: str, key: str, value: str):
         raise NotImplementedError
 
 class DeskDataIngestion:
@@ -100,6 +103,7 @@ class DeskDataIngestion:
             upsert=True
         )
         logger.info(f'Inserted new LastDeskAPIFetch for desk {desk_id}')
+        await self.integration.send_event('desk_data_ingestion_init_desk', desk_id, desk_id)
     
     async def realtime_desk_fetch(self, desk_id: str):
         logger.info(f'Realtime timer fetch processing for {desk_id}')
@@ -119,7 +123,7 @@ class DeskDataIngestion:
         else:
             logger.debug(f'Updated realtime timer for {desk_id}')
 
-        desk_rest_id = self.integration.get_desk_rest_id(desk_id)
+        desk_rest_id = await self.integration.get_desk_rest_id(desk_id)
         data = await self.integration.get_desk_data(desk_rest_id)
 
         realtime_desk_api_data = RealtimeDeskAPIData(
@@ -136,6 +140,7 @@ class DeskDataIngestion:
             logger.warning(f'Duplicate ID encountered while inserting realtime desk data {desk_id}')
             return
         logger.info(f'Successfully pushed new realtime data for {desk_id}')
+        await self.integration.send_event('desk_data_ingestion_realtime_desk_fetch', desk_id, realtime_desk_api_data)
     
     async def periodic_desk_fetch(self, desk_id: str):
         logger.info(f'Periodic timer fetch processing for {desk_id}')
@@ -155,7 +160,7 @@ class DeskDataIngestion:
         else:
             logger.debug(f'Updated periodic timer for {desk_id}')
 
-        desk_rest_id = self.integration.get_desk_rest_id(desk_id)
+        desk_rest_id = await self.integration.get_desk_rest_id(desk_id)
         data = await self.integration.get_desk_data(desk_rest_id)
 
         # TODO: use lastErrors to send to desk issue service
@@ -178,3 +183,4 @@ class DeskDataIngestion:
             logger.warning(f'Duplicate ID encountered while inserting periodic desk data {desk_id}')
             return
         logger.info(f'Successfully pushed new periodic data for {desk_id}')
+        await self.integration.send_event('desk_data_ingestion_periodic_desk_fetch', desk_id, periodic_desk_api_data['_id'])

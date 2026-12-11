@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import uuid
 from asyncio import TaskGroup
@@ -19,7 +20,12 @@ from pydantic import BaseModel, Field
 from pymongo.collection import Collection
 
 from ..kafka import kafka_consumer_add, kafka_send_event
-from .height_control import Desk, HeightControl, HeightControlIntegration
+from .height_control import (
+    Desk,
+    DeskNotFoundException,
+    HeightControl,
+    HeightControlIntegration,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +57,7 @@ class DeskUpdate(BaseModel):
 class InvalidAPIResponseException(Exception):
     def __init__(self, res, expected_status_code):
         super().__init__(
-            f"Invalid API response. Expected {expected_status_code}, received {res.status_code}"
+            f"Invalid API response. Expected {expected_status_code}, received {res.status_code}. URL: {res.url}. Response text: {res.text}"
         )
 
 
@@ -65,9 +71,10 @@ class HeightControlIntegrationReal(HeightControlIntegration):
         self.app = app
 
     async def set_desk_height(self, desk_id: str, desired_desk_height_mm: int):
-        desk_rest_id = await run_in_threadpool(
-            self.db.desks.find_one, {"_id": desk_id}, {"desk_rest_id": 1}
+        res = await run_in_threadpool(
+            self.app.db.desks.find_one, {"_id": desk_id}, {"desk_rest_id": 1}
         )
+        desk_rest_id = res['desk_rest_id']
 
         res = await self.app.http_client.put(
             f"{self.app.desk_rest_api_url}/{self.app.desk_rest_api_key}/desks/{desk_rest_id}/state",
@@ -95,7 +102,7 @@ async def lifespan_start(app: FastAPI):
     app.ws_hostname = "http://ws:7000"
     consumer = AIOKafkaConsumer(
         "websocket_message_received",
-        "desk_data_ingestion_height_changed",
+        "desk_data_ingestion_realtime_desk_fetch",
         group_id="desk",
         bootstrap_servers="kafka:9092",
         retry_backoff_ms=1000,
@@ -116,19 +123,26 @@ async def on_kafka_event(
 ):
     logger.info(f"on_kafka_event: {topic}, {key}, {value}")
     match topic:
-        case "websocket_message_received":
-            connection_id = key.decode("utf-8")
-            text = value.decode("utf-8")
-            manually_changed_desk_height = int(text)
+        # TODO: currently unused, requests are made through REST API
+        # case "websocket_message_received":
+        #     connection_id = key.decode("utf-8")
+        #     text = value.decode("utf-8")
+        #     manually_changed_desk_height = int(text)
 
+        #     tg.create_task(
+        #         on_manually_changed_desk_height(
+        #             app, connection_id, manually_changed_desk_height
+        #         )
+        #     )
+        # TODO: sending events to WS would be responsibility of a desk session service
+        case "desk_data_ingestion_realtime_desk_fetch":
+            desk_id = key.decode("utf-8")
+            realtime_data = json.loads(value.decode("utf-8"))
+
+            new_desk_height_mm = int(realtime_data['desk_height_mm'])
             tg.create_task(
-                on_manually_changed_desk_height(
-                    app, connection_id, manually_changed_desk_height
-                )
+                app.height_control.on_desk_height_changed(desk_id, new_desk_height_mm)
             )
-        # TODO: not implemented on sender side
-        case "desk_data_ingestion_height_changed":
-            pass
 
 
 async def on_manually_changed_desk_height(
@@ -251,13 +265,14 @@ async def delete_desk(id: str, request: Request):
 
     await kafka_send_event(request.app, "desk_deleted", id, id)
 
+
 @router.put("/{id}/desired_desk_height", status_code=status.HTTP_204_NO_CONTENT)
 async def set_desired_desk_height(
     id: str, request: Request, desired_desk_height_mm: int | None = Body(...)
 ):
-    col = request.app.db.desks
-    desk = col.find_one({"_id": id})
-    if desk is None:
+    try:
+        desk = await request.app.height_control.get_desk(id)
+    except DeskNotFoundException:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=f"Desk with ID {id} not found"
         )
