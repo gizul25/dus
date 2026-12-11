@@ -28,18 +28,11 @@ async def lifespan(app: FastAPI):
     app.db = app.mongo_client[db_name]
     app.db["users"].create_index("email", unique=True)
 
-    app.db["desk_sessions"].create_index([("user_id", 1), ("started_at", -1)])
-    app.db["desk_sessions"].create_index([("desk_id", 1), ("finished_at", 1)])
-    app.db["desk_sessions"].create_index(
-        [("user_id", 1)],
-        unique=True,
-        partialFilterExpression={"finished_at": None},
-        name="one_open_session_per_user",
-    )
     await kafka.kafka_producer_start(app)
     await timer.lifespan_start(app)
     await desk_data_ingestion.lifespan_start(app)
     await service_desk.lifespan_start(app)
+    await desk_session.lifespan_start(app)
 
     logger.info("lifespan ready")
 

@@ -3,12 +3,13 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
+from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
 from pymongo import ReturnDocument
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
-from .desk_session_events import emit
+from ..kafka import kafka_send_event
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,7 @@ class DeskSession(BaseModel):
     started_at: datetime
     finished_at: datetime | None = None
     finished_reason: SessionFinishReason | None = None
+    # TODO: update docs to reflect changes (a bit duplicating data)
     timeout_notification_at: datetime | None = None
     timeout_action_at: datetime | None = None
     timeout_notification_timer_id: str | None = None
@@ -62,7 +64,7 @@ class SessionConflict(Exception):
 
 
 async def start_session(
-    db: Database,
+    app: FastAPI,
     user_id: str,
     desk_id: str,
     *,
@@ -71,9 +73,11 @@ async def start_session(
 ) -> dict[str, Any]:
     now = datetime.now(timezone.utc)
 
-    existing = db.desk_sessions.find_one({"user_id": user_id, "finished_at": None})
+    existing = app.db.desk_sessions.find_one({"user_id": user_id, "finished_at": None})
     if existing is not None:
-        raise SessionConflict(f"User {user_id} already has open session {existing['_id']}")
+        raise SessionConflict(
+            f"User {user_id} already has open session {existing['_id']}"
+        )
 
     session = {
         "_id": str(uuid.uuid4()),
@@ -83,7 +87,8 @@ async def start_session(
         "started_at": now,
         "finished_at": None,
         "finished_reason": None,
-        "timeout_notification_at": now + timedelta(seconds=timeout_notification_seconds),
+        "timeout_notification_at": now
+        + timedelta(seconds=timeout_notification_seconds),
         "timeout_action_at": now + timedelta(seconds=timeout_action_seconds),
         "timeout_notification_timer_id": None,
         "timeout_action_timer_id": None,
@@ -91,27 +96,30 @@ async def start_session(
     }
 
     try:
-        db.desk_sessions.insert_one(session)
+        app.db.desk_sessions.insert_one(session)
     except DuplicateKeyError:
         raise SessionConflict(f"User {user_id} is already checked in")
 
-    stored = db.desk_sessions.find_one({"_id": session["_id"]}) 
-    emit(
+    stored = app.db.desk_sessions.find_one({"_id": session["_id"]})
+    await kafka_send_event(
+        app,
         "desk_session_started",
-        session_id=session["_id"],
-        user_id=user_id,
-        desk_id=desk_id,
+        session["_id"],
+        {
+            "user_id": user_id,
+            "desk_id": desk_id,
+        },
     )
 
     return stored
 
 
-def set_status(
-    db: Database,
+async def set_status(
+    app: FastAPI,
     session_id: str,
     new_status: SessionStatus,
 ) -> dict[str, Any]:
-    session = db.desk_sessions.find_one({"_id": session_id})
+    session = app.db.desk_sessions.find_one({"_id": session_id})
     if session is None:
         raise SessionNotFound(session_id)
     if session["finished_at"] is not None:
@@ -122,57 +130,69 @@ def set_status(
         return session
 
     now = datetime.now(timezone.utc)
-    updated = db.desk_sessions.find_one_and_update(
+    updated = app.db.desk_sessions.find_one_and_update(
         {"_id": session_id},
         {"$set": {"status": new_status, "last_activity_at": now}},
         return_document=ReturnDocument.AFTER,
     )
-    emit(
-        "status_changed",
-        session_id=session_id,
-        old_status=old_status,
-        new_status=new_status,
+    await kafka_send_event(
+        app,
+        "desk_session_status_changed",
+        session_id,
+        {
+            "session_id": session_id,
+            "old_status": old_status,
+            "new_status": new_status,
+        },
     )
     return updated
 
 
-def end_session(
-    db: Database,
+async def end_session(
+    app: FastAPI,
     session_id: str,
     reason: SessionFinishReason,
 ) -> dict[str, Any]:
-    session = db.desk_sessions.find_one({"_id": session_id})
+    session = app.db.desk_sessions.find_one({"_id": session_id})
     if session is None:
         raise SessionNotFound(session_id)
     if session["finished_at"] is not None:
-        return session 
+        return session
 
     now = datetime.now(timezone.utc)
-    updated = db.desk_sessions.find_one_and_update(
+    updated = app.db.desk_sessions.find_one_and_update(
         {"_id": session_id},
-        {"$set": {
-            "finished_at": now,
-            "finished_reason": reason,
-            "status": "offline",
-            "last_activity_at": now,
-            "timeout_notification_at": None,
-            "timeout_action_at": None,
-        }},
+        {
+            "$set": {
+                "finished_at": now,
+                "finished_reason": reason,
+                "status": "offline",
+                "last_activity_at": now,
+                "timeout_notification_at": None,
+                "timeout_action_at": None,
+            }
+        },
         return_document=ReturnDocument.AFTER,
     )
 
-    _maybe_reset_desk_profile(db, session["desk_id"])
+    _maybe_reset_desk_profile(app.db, session["desk_id"])
 
-    emit(
+    await kafka_send_event(
+        app,
         "desk_session_ended",
-        session_id=session_id,
-        reason=reason,
-        user_id=session["user_id"],
-        desk_id=session["desk_id"],
+        session_id,
+        {
+            "reason": reason,
+            "user_id": session["user_id"],
+            "desk_id": session["desk_id"],
+        },
     )
     logger.info(
         "desk_session_ended id=%s user=%s desk=%s reason=%s",
-        session_id, session["user_id"], session["desk_id"], reason,
+        session_id,
+        session["user_id"],
+        session["desk_id"],
+        reason,
     )
     return updated
 

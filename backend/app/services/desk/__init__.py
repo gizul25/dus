@@ -182,6 +182,7 @@ async def get_desks(
     limit: int = Query(100, ge=1, le=100),
 ):
     col: Collection = request.app.db.desks
+    # TODO: does it need sorting? probably.
     desks = list(col.find(limit=limit, skip=offset))
     return desks
 
@@ -265,7 +266,7 @@ async def delete_desk(id: str, request: Request):
 
     await kafka_send_event(request.app, "desk_deleted", id, id)
 
-
+# TODO: consider if both of these endpoints should use PATCH instead of PUT
 @router.put("/{id}/desired_desk_height", status_code=status.HTTP_204_NO_CONTENT)
 async def set_desired_desk_height(
     id: str, request: Request, desired_desk_height_mm: int | None = Body(...)
