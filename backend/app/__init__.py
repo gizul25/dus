@@ -6,12 +6,11 @@ import pymongo
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .dependencies import get_current_user
 from .routers import telemetry, desk, user, auth
 
 from .desk_reminder import reminder
-from .routers.admin import users as admin_users, desks as admin_desks
-from .services import timer, kafka
+from .routers.admin import users as admin_users
+from .services import timer, kafka, desk_data_ingestion, desk as service_desk
 
 logging.basicConfig(
     level=logging.INFO,
@@ -31,6 +30,8 @@ async def lifespan(app: FastAPI):
 
     await kafka.kafka_producer_start(app)
     await timer.lifespan_start(app)
+    await desk_data_ingestion.lifespan_start(app)
+    await service_desk.lifespan_start(app)
 
     logger.info("lifespan ready")
 
@@ -41,6 +42,7 @@ async def lifespan(app: FastAPI):
     await kafka.kafka_consumer_stop_all(app)
     await kafka.kafka_producer_stop(app)
     await timer.lifespan_stop(app)
+    await desk_data_ingestion.lifespan_stop(app)
     app.mongo_client.close()
     app.mongo_client = None
     app.db = None
@@ -58,8 +60,8 @@ def make_app(lifespan):
     app.include_router(desk.router)
     app.include_router(auth.router)
     app.include_router(admin_users.router)
-    app.include_router(admin_desks.router)
     app.include_router(timer.router)
+    app.include_router(service_desk.router)
     
     app.include_router(reminder)
 
