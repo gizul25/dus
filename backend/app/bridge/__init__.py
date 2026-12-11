@@ -36,7 +36,7 @@ latest:dict[str, SensorReading] = {}
 async def sensor_reading(client, topic, payload, qos, properties):
     print("Received payload: ", topic, payload)
 
-    pico_board = parse.parse(topic, pico_sensor_topic)
+    pico_board = parse.parse(pico_sensor_topic, topic)[0]
     
     latest_payload[pico_board] = payload
 
