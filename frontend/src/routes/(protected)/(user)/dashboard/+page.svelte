@@ -4,7 +4,7 @@
 	import MiniMapCard from "#lib/ui/user/dashboard/mini_map/MiniMapCard.svelte";
 	import MySessionCard from "#lib/ui/user/dashboard/my_session/MySessionCard.svelte";
 
-	let isCheckedIn = $state(false); // remember to change to false
+	let isCheckedIn = $state(true); // remember to change to false
 </script>
 
 <div class="grid h-full grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.5fr_1.5fr_2fr] lg:grid-rows-[auto_1fr] gap-4">
