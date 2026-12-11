@@ -1,8 +1,8 @@
 <script lang="ts">
-	import HealthTimerCard from "../../../../lib/ui/user/dashboard/health_timer/HealthTimerCard.svelte";
-	import HeightControlCard from "../../../../lib/ui/user/dashboard/heigh_control/HeightControlCard.svelte";
-	import MiniMapCard from "../../../../lib/ui/user/dashboard/mini_map/MiniMapCard.svelte";
-	import MySessionCard from "../../../../lib/ui/user/dashboard/my_session/MySessionCard.svelte";
+	import HealthTimerCard from "#lib/ui/user/dashboard/health_timer/HealthTimerCard.svelte";
+	import HeightControlCard from "#lib/ui/user/dashboard/height_control/HeightControlCard.svelte";
+	import MiniMapCard from "#lib/ui/user/dashboard/mini_map/MiniMapCard.svelte";
+	import MySessionCard from "#lib/ui/user/dashboard/my_session/MySessionCard.svelte";
 
 	let isCheckedIn = $state(false); // remember to change to false
 </script>

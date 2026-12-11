@@ -7,6 +7,7 @@
     const maxHeight = 135;
 </script>
 
+<!-- IDEA (Amber): target might be UI slider, or it might be desired_desk_height_mm. Not sure which one it should be. Can separate as uncommitted UI slider as more grayish color, and committed one (desired) as normal font color (black) -->
 <div class="flex flex-col gap-4">
     <div class="flex justify-between">
         <div class="flex-1 text-center">
