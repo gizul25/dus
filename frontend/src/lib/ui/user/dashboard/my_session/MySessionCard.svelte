@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Button from '#lib/components/ui/button/button.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
-	import Separator from '../../../../components/ui/separator/separator.svelte';
+	import Separator from '#lib/components/ui/separator/separator.svelte';
 	import AvailabilitySelect from './AvailabilitySelect.svelte';
 	import CheckInDialog from './CheckInDialog.svelte';
 
