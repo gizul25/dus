@@ -60,6 +60,8 @@ async def lifespan_start(app: FastAPI):
 
 
 async def process_kafka_messages(app: FastAPI, consumer: AIOKafkaConsumer):
+    await app.lifespan_ready_event.wait()
+
     async with asyncio.TaskGroup() as tg:
         async for msg in consumer:
             logger.debug(f"kafka msg: {msg}")
@@ -83,7 +85,7 @@ async def on_kafka_event(
 async def on_desk_height_changed(app: FastAPI, desk_id: str, new_desk_height_mm: int):
     logger.info(f"on_desk_height_changed: {desk_id}, {new_desk_height_mm}")
 
-    desk_session = await run_in_threadpool(get_desk_open_session, desk_id)
+    desk_session = await run_in_threadpool(get_open_session_for_desk, app.db, desk_id)
     if desk_session is None:
         return
 

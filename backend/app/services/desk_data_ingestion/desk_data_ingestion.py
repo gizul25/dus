@@ -132,7 +132,8 @@ class DeskDataIngestion:
             desk_height_mm=data["state"]["position_mm"],
             speed_mms=data["state"]["speed_mms"],
         )
-        if not db_add_realtime_desk_data(self.db, realtime_desk_api_data):
+        realtime_desk_api_data = db_add_realtime_desk_data(self.db, realtime_desk_api_data)
+        if not realtime_desk_api_data:
             return
 
         await self.integration.send_event(
@@ -166,7 +167,8 @@ class DeskDataIngestion:
             is_overload_protection_down=data["state"]["isOverloadProtectionDown"],
             is_anti_collision=data["state"]["isAntiCollision"],
         )
-        if not db_add_periodic_desk_data(self.db, periodic_desk_api_data):
+        periodic_desk_api_data = db_add_periodic_desk_data(self.db, periodic_desk_api_data)
+        if not periodic_desk_api_data:
             return
 
         await self.integration.send_event(
@@ -219,19 +221,18 @@ def db_set_next_realtime_timer(db: Database, desk_id: str, timer_id: str):
 
 def db_add_realtime_desk_data(
     db: Database, realtime_desk_api_data: RealtimeDeskAPIData
-) -> bool:
+) -> dict | None:
+    desk_id = realtime_desk_api_data.desk_id
     try:
         realtime_desk_api_data = jsonable_encoder(realtime_desk_api_data)
         db.realtime_desk_api_data.insert_one(realtime_desk_api_data)
+        logger.info(f"Successfully pushed new realtime data for {desk_id}")
+
+        return realtime_desk_api_data
     except DuplicateKeyError:
         logger.warning(
-            f"Duplicate ID encountered while inserting realtime desk data {realtime_desk_api_data.desk_id}"
+            f"Duplicate ID encountered while inserting realtime desk data {desk_id}"
         )
-        return False
-    logger.info(
-        f"Successfully pushed new realtime data for {realtime_desk_api_data.desk_id}"
-    )
-    return True
 
 
 def db_set_next_periodic_timer(db: Database, desk_id: str, timer_id: str):
@@ -246,16 +247,14 @@ def db_set_next_periodic_timer(db: Database, desk_id: str, timer_id: str):
 
 def db_add_periodic_desk_data(
     db: Database, periodic_desk_api_data: PeriodicDeskAPIData
-) -> bool:
+) -> dict | None:
+    desk_id = periodic_desk_api_data.desk_id
     try:
         periodic_desk_api_data = jsonable_encoder(periodic_desk_api_data)
         db.periodic_desk_api_data.insert_one(periodic_desk_api_data)
+        logger.info(f"Successfully pushed new periodic data for {desk_id}")
+        return periodic_desk_api_data
     except DuplicateKeyError:
         logger.warning(
-            f"Duplicate ID encountered while inserting periodic desk data {periodic_desk_api_data.desk_id}"
+            f"Duplicate ID encountered while inserting periodic desk data {desk_id}"
         )
-        return False
-    logger.info(
-        f"Successfully pushed new periodic data for {periodic_desk_api_data.desk_id}"
-    )
-    return True

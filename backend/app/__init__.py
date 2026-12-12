@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -23,6 +24,7 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     logger.info("lifespan starting")
 
+    app.lifespan_ready_event = asyncio.Event()
     app.mongo_client = pymongo.MongoClient(os.environ["MONGODB_URL"])
     db_name = os.environ["DBNAME"]
     app.db = app.mongo_client[db_name]
@@ -33,6 +35,8 @@ async def lifespan(app: FastAPI):
     await desk_data_ingestion.lifespan_start(app)
     await service_desk.lifespan_start(app)
     await desk_session.lifespan_start(app)
+
+    app.lifespan_ready_event.set()
 
     logger.info("lifespan ready")
 

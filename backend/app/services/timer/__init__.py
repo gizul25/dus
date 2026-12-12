@@ -77,6 +77,8 @@ async def lifespan_stop(app: FastAPI):
     app.timer_instance = None
 
 async def process_kafka_messages(app: FastAPI, consumer: AIOKafkaConsumer):
+    await app.lifespan_ready_event.wait()
+    
     async for msg in consumer:
         logger.info(f'kafka msg: {msg}')
         logger.info(f'kafka topic: {msg.topic}')

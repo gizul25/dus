@@ -102,6 +102,8 @@ async def lifespan_stop(app: FastAPI):
 
 
 async def process_kafka_messages(app: FastAPI, consumer: AIOKafkaConsumer):
+    await app.lifespan_ready_event.wait()
+    
     async with asyncio.TaskGroup() as tg:
         async for msg in consumer:
             logger.info(f"kafka msg: {msg}")

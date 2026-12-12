@@ -14,9 +14,20 @@
 	let deskSession: DeskSession | null = $state(null);
 	let desk: Desk | null = $state(null);
 	let currentHeight = $state(0);
+	let ws: WebSocket | null = $state(null);
 
 	$effect(async () => {
 		await updateDeskSession();
+
+		ws = new WebSocket('ws://localhost:8080/ws');
+		ws.onmessage = function (event) {
+			console.log('onmessage', event)
+			const msg = JSON.parse(event.data)
+			if (msg.ty === "desk_height_changed") {
+				const deskHeightMm = msg.new_desk_height_mm
+				currentHeight = deskHeightMm / 10
+			}
+		};
 	});
 
 	async function updateDeskSession() {
@@ -34,13 +45,15 @@
 
 		const realtimeDeskData = await getLatestRealtimeDeskData(desk.id);
 		currentHeight = realtimeDeskData.desk_height_mm / 10;
-
-		// getCurrentHeight()
 	}
 
 	async function requestCheckOut() {
 		await checkOut(deskSession!.id);
 		await updateDeskSession();
+	}
+
+	function sendMessage(text: string) {
+		ws!.send(text);
 	}
 </script>
 

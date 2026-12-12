@@ -19,7 +19,6 @@ async def kafka_consumer_add(app: FastAPI, consumer: AIOKafkaConsumer, processor
             logger.warning(f"connection error, retrying: {e}")
             await asyncio.sleep(1)
 
-    # TODO: pipe errors before it's closed
     task = asyncio.create_task(processor_fn(app, consumer))
     if not hasattr(app, "kafka_consumers"):
         app.kafka_consumers = []
