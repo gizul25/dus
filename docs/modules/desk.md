@@ -10,3 +10,6 @@
 - https://github.com/microsoft/debugpy
 - https://github.com/microsoft/debugpy/wiki/API-Reference
 - https://docs.python.org/3/tutorial/modules.html
+
+- https://docs.python.org/3/library/asyncio-sync.html#asyncio.Event
+- https://docs.python.org/3/library/asyncio-task.html#asyncio.Task

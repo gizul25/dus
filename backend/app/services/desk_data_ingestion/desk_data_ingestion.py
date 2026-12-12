@@ -64,8 +64,8 @@ class DeskDataIngestion:
         self.db = db
         self.integration = integration
 
-    def get_timer_data(self, timer_id: str):
-        last_desk_api_fetch = db_get_timer(self.db, timer_id)
+    async def get_timer_data(self, timer_id: str):
+        last_desk_api_fetch = await db_get_timer(self.db, timer_id)
 
         if last_desk_api_fetch is None:
             logger.warning(
@@ -82,6 +82,7 @@ class DeskDataIngestion:
 
     async def init_desk(self, desk_id: str):
         logger.info(f"Init desk: {desk_id}")
+        raise Exception("event processing failed")
 
         # Any errors here will cause leaking timer resource
         next_realtime_desk_fetch_timestamp = datetime.now(timezone.utc) + timedelta(
@@ -106,7 +107,7 @@ class DeskDataIngestion:
         )
 
         logger.debug(f"last_desk_api_fetch: {last_desk_api_fetch}")
-        db_set_last_desk_api_fetch(self.db, desk_id, last_desk_api_fetch)
+        await db_set_last_desk_api_fetch(self.db, desk_id, last_desk_api_fetch)
         await self.integration.send_event(
             "desk_data_ingestion_init_desk", desk_id, desk_id
         )
@@ -120,7 +121,7 @@ class DeskDataIngestion:
         )
         timer_id = await self.integration.create_timer(fetch_timestamp)
 
-        db_set_next_realtime_timer(self.db, desk_id, timer_id)
+        await db_set_next_realtime_timer(self.db, desk_id, timer_id)
 
         desk_rest_id = await self.integration.get_desk_rest_id(desk_id)
         data = await self.integration.get_desk_data(desk_rest_id)
@@ -132,7 +133,7 @@ class DeskDataIngestion:
             desk_height_mm=data["state"]["position_mm"],
             speed_mms=data["state"]["speed_mms"],
         )
-        realtime_desk_api_data = db_add_realtime_desk_data(self.db, realtime_desk_api_data)
+        realtime_desk_api_data = await db_add_realtime_desk_data(self.db, realtime_desk_api_data)
         if not realtime_desk_api_data:
             return
 
@@ -149,7 +150,7 @@ class DeskDataIngestion:
         )
         timer_id = await self.integration.create_timer(fetch_timestamp)
 
-        db_set_next_periodic_timer(self.db, desk_id, timer_id)
+        await db_set_next_periodic_timer(self.db, desk_id, timer_id)
 
         desk_rest_id = await self.integration.get_desk_rest_id(desk_id)
         data = await self.integration.get_desk_data(desk_rest_id)
@@ -167,7 +168,7 @@ class DeskDataIngestion:
             is_overload_protection_down=data["state"]["isOverloadProtectionDown"],
             is_anti_collision=data["state"]["isAntiCollision"],
         )
-        periodic_desk_api_data = db_add_periodic_desk_data(self.db, periodic_desk_api_data)
+        periodic_desk_api_data = await db_add_periodic_desk_data(self.db, periodic_desk_api_data)
         if not periodic_desk_api_data:
             return
 
@@ -178,15 +179,15 @@ class DeskDataIngestion:
         )
 
 
-def db_get_latest_realtime_desk_data(
+async def db_get_latest_realtime_desk_data(
     db: Database, id: str
 ) -> RealtimeDeskAPIData | None:
-    return db.realtime_desk_api_data.find_one({"desk_id": id}, sort=[("timestamp", -1)])
+    return await db.realtime_desk_api_data.find_one({"desk_id": id}, sort=[("timestamp", -1)])
 
 
 # TODO: Consider using parsed object
-def db_get_timer(db: Database, timer_id: str) -> dict | None:
-    return db.last_desk_api_fetch.find_one(
+async def db_get_timer(db: Database, timer_id: str) -> dict | None:
+    return await db.last_desk_api_fetch.find_one(
         {
             "$or": [
                 {"next_realtime_desk_fetch_timer_id": timer_id},
@@ -196,11 +197,11 @@ def db_get_timer(db: Database, timer_id: str) -> dict | None:
     )
 
 
-def db_set_last_desk_api_fetch(
+async def db_set_last_desk_api_fetch(
     db: Database, desk_id: str, last_desk_api_fetch: LastDeskAPIFetch
 ):
     last_desk_api_fetch = jsonable_encoder(last_desk_api_fetch)
-    update_result = db.last_desk_api_fetch.update_one(
+    update_result = await db.last_desk_api_fetch.update_one(
         {"_id": desk_id}, {"$set": last_desk_api_fetch}, upsert=True
     )
     if update_result.modified_count != 0:
@@ -209,8 +210,8 @@ def db_set_last_desk_api_fetch(
     logger.info(f"Inserted new LastDeskAPIFetch for desk {desk_id}")
 
 
-def db_set_next_realtime_timer(db: Database, desk_id: str, timer_id: str):
-    update_result = db.last_desk_api_fetch.update_one(
+async def db_set_next_realtime_timer(db: Database, desk_id: str, timer_id: str):
+    update_result = await db.last_desk_api_fetch.update_one(
         {"_id": desk_id}, {"$set": {"next_realtime_desk_fetch_timer_id": timer_id}}
     )
     if update_result.modified_count == 0:
@@ -219,13 +220,13 @@ def db_set_next_realtime_timer(db: Database, desk_id: str, timer_id: str):
         logger.debug(f"Updated realtime timer for {desk_id}")
 
 
-def db_add_realtime_desk_data(
+async def db_add_realtime_desk_data(
     db: Database, realtime_desk_api_data: RealtimeDeskAPIData
 ) -> dict | None:
     desk_id = realtime_desk_api_data.desk_id
     try:
         realtime_desk_api_data = jsonable_encoder(realtime_desk_api_data)
-        db.realtime_desk_api_data.insert_one(realtime_desk_api_data)
+        await db.realtime_desk_api_data.insert_one(realtime_desk_api_data)
         logger.info(f"Successfully pushed new realtime data for {desk_id}")
 
         return realtime_desk_api_data
@@ -235,8 +236,8 @@ def db_add_realtime_desk_data(
         )
 
 
-def db_set_next_periodic_timer(db: Database, desk_id: str, timer_id: str):
-    update_result = db.last_desk_api_fetch.update_one(
+async def db_set_next_periodic_timer(db: Database, desk_id: str, timer_id: str):
+    update_result = await db.last_desk_api_fetch.update_one(
         {"_id": desk_id}, {"$set": {"next_periodic_desk_fetch_timer_id": timer_id}}
     )
     if update_result.modified_count == 0:
@@ -245,13 +246,13 @@ def db_set_next_periodic_timer(db: Database, desk_id: str, timer_id: str):
         logger.debug(f"Updated periodic timer for {desk_id}")
 
 
-def db_add_periodic_desk_data(
+async def db_add_periodic_desk_data(
     db: Database, periodic_desk_api_data: PeriodicDeskAPIData
 ) -> dict | None:
     desk_id = periodic_desk_api_data.desk_id
     try:
         periodic_desk_api_data = jsonable_encoder(periodic_desk_api_data)
-        db.periodic_desk_api_data.insert_one(periodic_desk_api_data)
+        await db.periodic_desk_api_data.insert_one(periodic_desk_api_data)
         logger.info(f"Successfully pushed new periodic data for {desk_id}")
         return periodic_desk_api_data
     except DuplicateKeyError:

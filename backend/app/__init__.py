@@ -28,8 +28,10 @@ async def lifespan(app: FastAPI):
     app.lifespan_ready_event = asyncio.Event()
     # TODO: adjust timeout after testing error handling
     app.mongo_client = pymongo.MongoClient(os.environ["MONGODB_URL"], connect=True, timeoutMS=3000)
+    app.mongo_async_client = pymongo.AsyncMongoClient(os.environ["MONGODB_URL"], connect=True, timeoutMS=3000)
     db_name = os.environ["DBNAME"]
     app.db = app.mongo_client[db_name]
+    app.db_async = app.mongo_async_client[db_name]
     app.db["users"].create_index("email", unique=True)
 
     app.desk_rest_api_url = os.environ["DESK_REST_API_URL"]

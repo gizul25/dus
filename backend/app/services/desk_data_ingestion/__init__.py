@@ -1,13 +1,11 @@
-import asyncio
 import logging
-import os
 from datetime import datetime
 
-import httpx
 from aiokafka import AIOKafkaConsumer
 from fastapi import APIRouter, FastAPI, HTTPException, Request, status
 
 from ..kafka import kafka_consumer_add, kafka_send_event
+from ..task_handler import TaskHandler
 from .desk_data_ingestion import (
     DeskDataIngestion,
     DeskDataIngestionIntegration,
@@ -71,15 +69,16 @@ class DeskDataIngestionIntegrationReal(DeskDataIngestionIntegration):
 
 # Other services are not initialized here, do not call them
 async def lifespan_start(app: FastAPI):
-    app.db.last_desk_api_fetch.create_index(
+    await app.db_async.last_desk_api_fetch.create_index(
         "next_realtime_desk_fetch_timer_id", unique=True
     )
-    app.db.last_desk_api_fetch.create_index(
+    await app.db_async.last_desk_api_fetch.create_index(
         "next_periodic_desk_fetch_timer_id", unique=True
     )
 
     integration = DeskDataIngestionIntegrationReal(app)
-    app.desk_data_ingestion = DeskDataIngestion(app.db, integration)
+    app.desk_data_ingestion = DeskDataIngestion(app.db_async, integration)
+
     consumer = AIOKafkaConsumer(
         "timer_triggered",
         "desk_data_ingestion_trigger_init",
@@ -89,44 +88,35 @@ async def lifespan_start(app: FastAPI):
         bootstrap_servers="kafka:9092",
         retry_backoff_ms=1000,
     )
+    await kafka_consumer_add(app, consumer, on_kafka_event)
 
-    await kafka_consumer_add(app, consumer, process_kafka_messages)
 
+async def on_kafka_event(
+    app: FastAPI, task_handler: TaskHandler, topic: str, key: bytes, value: bytes
+):
+    match topic:
+        case "timer_triggered":
+            timer_id = value.decode("utf-8")
+            ty, desk_id = await app.desk_data_ingestion.get_timer_data(timer_id)
 
-async def process_kafka_messages(app: FastAPI, consumer: AIOKafkaConsumer):
-    await app.lifespan_ready_event.wait()
-    
-    async with asyncio.TaskGroup() as tg:
-        async for msg in consumer:
-            logger.info(f"kafka msg: {msg}")
-            logger.debug(f"kafka topic: {msg.topic}")
-            match msg.topic:
-                case "timer_triggered":
-                    timer_id = msg.value.decode("utf-8")
-                    ty, desk_id = app.desk_data_ingestion.get_timer_data(timer_id)
-
-                    if ty == "realtime":
-                        tg.create_task(
-                            app.desk_data_ingestion.realtime_desk_fetch(desk_id)
-                        )
-                    if ty == "periodic":
-                        tg.create_task(
-                            app.desk_data_ingestion.periodic_desk_fetch(desk_id)
-                        )
-                case "desk_data_ingestion_trigger_init":
-                    desk_id = msg.key.decode("utf-8")
-                    tg.create_task(app.desk_data_ingestion.init_desk(desk_id))
-                case "desk_created":
-                    desk_id = msg.key.decode("utf-8")
-                    tg.create_task(app.desk_data_ingestion.init_desk(desk_id))
-                case "desk_updated":
-                    desk_id = msg.key.decode("utf-8")
-                    tg.create_task(app.desk_data_ingestion.init_desk(desk_id))
+            if ty == "realtime":
+                task_handler.create_task(app.desk_data_ingestion.realtime_desk_fetch(desk_id))
+            if ty == "periodic":
+                task_handler.create_task(app.desk_data_ingestion.periodic_desk_fetch(desk_id))
+        case "desk_data_ingestion_trigger_init":
+            desk_id = key.decode("utf-8")
+            task_handler.create_task(app.desk_data_ingestion.init_desk(desk_id))
+        case "desk_created":
+            desk_id = key.decode("utf-8")
+            task_handler.create_task(app.desk_data_ingestion.init_desk(desk_id))
+        case "desk_updated":
+            desk_id = key.decode("utf-8")
+            task_handler.create_task(app.desk_data_ingestion.init_desk(desk_id))
 
 
 @router.get("/{id}/realtime/latest", response_model=RealtimeDeskAPIData)
-def get_latest_realtime_desk_data(id: str, request: Request):
-    realtime_data = db_get_latest_realtime_desk_data(request.app.db, id)
+async def get_latest_realtime_desk_data(id: str, request: Request):
+    realtime_data = await db_get_latest_realtime_desk_data(request.app.db_async, id)
     if realtime_data is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

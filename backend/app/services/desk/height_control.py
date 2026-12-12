@@ -69,8 +69,7 @@ class HeightControl:
                 desk.min_height_mm, desk.max_height_mm, desired_desk_height_mm
             )
 
-        update_result = await run_in_threadpool(
-            self.db.desks.update_one,
+        update_result = await self.db.desks.update_one(
             {"_id": desk.id},
             {"$set": {"desired_desk_height_mm": desired_desk_height_mm}},
         )
@@ -93,8 +92,7 @@ class HeightControl:
             and desired_desk_height_mm is None
             and desk.desired_desk_profile_id is not None
         ):
-            update_result = await run_in_threadpool(
-                self.db.desks.update_one,
+            update_result = await self.db.desks.update_one(
                 {"_id": desk.id},
                 {
                     "$set": {
@@ -125,8 +123,7 @@ class HeightControl:
             desired_desk_profile_id
         )
 
-        update_result = await run_in_threadpool(
-            self.db.desks.update_one,
+        update_result = await self.db.desks.update_one(
             {"_id": desk_id},
             {
                 "$set": {
@@ -162,8 +159,7 @@ class HeightControl:
         if abs(desk_profile_height_mm - desk_height_mm) <= PROFILE_TARGET_RANGE:
             return
 
-        await run_in_threadpool(
-            self.db.desks.update_one,
+        await self.db.desks.update_one(
             {"_id": desk.id},
             {"$set": {"current_desk_profile_id": None}},
         )
@@ -187,8 +183,7 @@ class HeightControl:
             )
 
             if desk.desired_desk_profile_id is not None:
-                update_result = await run_in_threadpool(
-                    self.db.desks.update_one,
+                update_result = await self.db.desks.update_one(
                     {"_id": desk_id},
                     {
                         "$set": {
@@ -207,7 +202,7 @@ class HeightControl:
             await self.set_desk_desired_height(desk, desk.desired_desk_height_mm)
 
     async def get_desk(self, desk_id: str) -> Desk:
-        desk = await run_in_threadpool(self.db.desks.find_one, {"_id": desk_id})
+        desk = await self.db.desks.find_one({"_id": desk_id})
         if desk is None:
             raise DeskNotFoundException(desk_id)
 

@@ -1,7 +1,5 @@
-import asyncio
 import json
 import logging
-from asyncio import TaskGroup
 
 from aiokafka import AIOKafkaConsumer
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, status
@@ -9,6 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from ...dependencies import get_current_admin, get_current_user
 from ..kafka import kafka_consumer_add
+from ..task_handler import TaskHandler
 
 # TODO: Needed for infoboard. Fix modularity
 from . import desk_sessions
@@ -56,22 +55,12 @@ async def lifespan_start(app: FastAPI):
         bootstrap_servers="kafka:9092",
         retry_backoff_ms=1000,
     )
-    await kafka_consumer_add(app, consumer, process_kafka_messages)
-
-
-async def process_kafka_messages(app: FastAPI, consumer: AIOKafkaConsumer):
-    await app.lifespan_ready_event.wait()
-
-    async with asyncio.TaskGroup() as tg:
-        async for msg in consumer:
-            logger.debug(f"kafka msg: {msg}")
-            await on_kafka_event(app, tg, msg.topic, msg.key, msg.value)
+    await kafka_consumer_add(app, consumer, on_kafka_event)
 
 
 async def on_kafka_event(
-    app: FastAPI, tg: TaskGroup, topic: str, key: bytes, value: bytes
+    app: FastAPI, task_handler: TaskHandler, topic: str, key: bytes, value: bytes
 ):
-    logger.info(f"on_kafka_event: {topic}, {key}, {value}")
     match topic:
         case "desk_data_ingestion_realtime_desk_fetch":
             desk_id = key.decode("utf-8")
@@ -79,7 +68,7 @@ async def on_kafka_event(
 
             new_desk_height_mm = int(realtime_data["desk_height_mm"])
 
-            tg.create_task(on_desk_height_changed(app, desk_id, new_desk_height_mm))
+            task_handler.create_task(on_desk_height_changed(app, desk_id, new_desk_height_mm))
 
 
 async def on_desk_height_changed(app: FastAPI, desk_id: str, new_desk_height_mm: int):

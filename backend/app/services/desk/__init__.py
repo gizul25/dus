@@ -1,8 +1,6 @@
-import asyncio
 import json
 import logging
 import uuid
-from asyncio import TaskGroup
 
 from aiokafka import AIOKafkaConsumer
 from fastapi import (
@@ -14,12 +12,12 @@ from fastapi import (
     Request,
     status,
 )
-from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from pymongo.collection import Collection
 
 from ..kafka import kafka_consumer_add, kafka_send_event
+from ..task_handler import TaskHandler
 from .height_control import (
     Desk,
     DeskNotFoundException,
@@ -71,10 +69,8 @@ class HeightControlIntegrationReal(HeightControlIntegration):
         self.app = app
 
     async def set_desk_height(self, desk_id: str, desired_desk_height_mm: int):
-        res = await run_in_threadpool(
-            self.app.db.desks.find_one, {"_id": desk_id}, {"desk_rest_id": 1}
-        )
-        desk_rest_id = res['desk_rest_id']
+        res = self.app.db_async.desks.find_one({"_id": desk_id}, {"desk_rest_id": 1})
+        desk_rest_id = res["desk_rest_id"]
 
         res = await self.app.http_client.put(
             f"{self.app.desk_rest_api_url}/{self.app.desk_rest_api_key}/desks/{desk_rest_id}/state",
@@ -98,7 +94,8 @@ class HeightControlIntegrationReal(HeightControlIntegration):
 
 async def lifespan_start(app: FastAPI):
     integration = HeightControlIntegrationReal(app)
-    app.height_control = HeightControl(app.db, integration)
+    app.height_control = HeightControl(app.db_async, integration)
+    
     consumer = AIOKafkaConsumer(
         "websocket_message_received",
         "desk_data_ingestion_realtime_desk_fetch",
@@ -106,23 +103,12 @@ async def lifespan_start(app: FastAPI):
         bootstrap_servers="kafka:9092",
         retry_backoff_ms=1000,
     )
-
-    await kafka_consumer_add(app, consumer, process_kafka_messages)
-
-
-async def process_kafka_messages(app: FastAPI, consumer: AIOKafkaConsumer):
-    await app.lifespan_ready_event.wait()
-
-    async with asyncio.TaskGroup() as tg:
-        async for msg in consumer:
-            logger.debug(f"kafka msg: {msg}")
-            await on_kafka_event(app, tg, msg.topic, msg.key, msg.value)
+    await kafka_consumer_add(app, consumer, on_kafka_event)
 
 
 async def on_kafka_event(
-    app: FastAPI, tg: TaskGroup, topic: str, key: bytes, value: bytes
+    app: FastAPI, task_handler: TaskHandler, topic: str, key: bytes, value: bytes
 ):
-    logger.info(f"on_kafka_event: {topic}, {key}, {value}")
     match topic:
         # TODO: currently unused, requests are made through REST API
         # case "websocket_message_received":
@@ -140,8 +126,8 @@ async def on_kafka_event(
             desk_id = key.decode("utf-8")
             realtime_data = json.loads(value.decode("utf-8"))
 
-            new_desk_height_mm = int(realtime_data['desk_height_mm'])
-            tg.create_task(
+            new_desk_height_mm = int(realtime_data["desk_height_mm"])
+            task_handler.create_task(
                 app.height_control.on_desk_height_changed(desk_id, new_desk_height_mm)
             )
 
@@ -182,16 +168,16 @@ async def get_desks(
     offset: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
 ):
-    col: Collection = request.app.db.desks
+    col: Collection = request.app.db_async.desks
     # TODO: does it need sorting? probably.
-    desks = list(col.find(limit=limit, skip=offset))
+    desks = await col.find(limit=limit, skip=offset).to_list()
     return desks
 
 
 @router.get("/{id}", response_model=Desk)
-def get_desk(id: str, request: Request):
-    col = request.app.db.desks
-    desk = col.find_one({"_id": id})
+async def get_desk(id: str, request: Request):
+    col = request.app.db_async.desks
+    desk = await col.find_one({"_id": id})
     if desk is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=f"Desk with ID {id} not found"
@@ -201,7 +187,7 @@ def get_desk(id: str, request: Request):
 
 @router.post("/", status_code=status.HTTP_201_CREATED, response_model=str)
 async def create_desk(request: Request, desk_create: DeskCreate = Body(...)):
-    col = request.app.db.desks
+    col = request.app.db_async.desks
 
     desk = Desk(
         _id=str(uuid.uuid4()),
@@ -216,7 +202,7 @@ async def create_desk(request: Request, desk_create: DeskCreate = Body(...)):
     )
 
     desk = jsonable_encoder(desk)
-    new_desk = await run_in_threadpool(col.insert_one, desk)
+    new_desk = await col.insert_one(desk)
 
     id = new_desk.inserted_id
     await kafka_send_event(request.app, "desk_created", id, id)
@@ -227,18 +213,18 @@ async def create_desk(request: Request, desk_create: DeskCreate = Body(...)):
 @router.put("/{id}", response_model=Desk)
 async def update_desk(id: str, request: Request, desk: DeskUpdate = Body(...)):
     desk = jsonable_encoder(desk)
-    col = request.app.db.desks
+    col = request.app.db_async.desks
 
     # Multiple consecutive DB queries and writes, might have rare race conditions
-    old_desk = await run_in_threadpool(col.find_one, {"_id": id})
-    update_result = await run_in_threadpool(col.update_one, {"_id": id}, {"$set": desk})
+    old_desk = await col.find_one({"_id": id})
+    update_result = await col.update_one({"_id": id}, {"$set": desk})
 
     if update_result.modified_count == 0:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=f"Desk with ID {id} not found"
         )
 
-    existing_desk = await run_in_threadpool(col.find_one, {"_id": id})
+    existing_desk = col.find_one({"_id": id})
     if existing_desk is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=f"Desk with ID {id} not found"
@@ -257,8 +243,8 @@ async def update_desk(id: str, request: Request, desk: DeskUpdate = Body(...)):
 
 @router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_desk(id: str, request: Request):
-    col = request.app.db.desks
-    delete_result = await run_in_threadpool(col.delete_one, {"_id": id})
+    col = request.app.db_async.desks
+    delete_result = await col.delete_one({"_id": id})
 
     if delete_result.deleted_count == 0:
         raise HTTPException(
@@ -266,6 +252,7 @@ async def delete_desk(id: str, request: Request):
         )
 
     await kafka_send_event(request.app, "desk_deleted", id, id)
+
 
 # TODO: consider if both of these endpoints should use PATCH instead of PUT
 @router.put("/{id}/desired_desk_height", status_code=status.HTTP_204_NO_CONTENT)
