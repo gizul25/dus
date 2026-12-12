@@ -5,7 +5,6 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 
-
     let { profile, open = $bindable() } = $props();
 	async function onSubmit() {
         // change profile

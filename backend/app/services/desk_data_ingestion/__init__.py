@@ -5,12 +5,23 @@ from datetime import datetime
 
 import httpx
 from aiokafka import AIOKafkaConsumer
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI, HTTPException, Request, status
 
 from ..kafka import kafka_consumer_add, kafka_send_event
-from .desk_data_ingestion import DeskDataIngestion, DeskDataIngestionIntegration
+from .desk_data_ingestion import (
+    DeskDataIngestion,
+    DeskDataIngestionIntegration,
+    RealtimeDeskAPIData,
+    db_get_latest_realtime_desk_data,
+)
 
 logger = logging.getLogger(__name__)
+
+router = APIRouter(
+    prefix="/desk-data-ingestion",
+    tags=["desk-data-ingestion"],
+    responses={404: {"description": "Not found"}},
+)
 
 
 class InvalidAPIResponseException(Exception):
@@ -117,3 +128,14 @@ async def process_kafka_messages(app: FastAPI, consumer: AIOKafkaConsumer):
                 case "desk_updated":
                     desk_id = msg.key.decode("utf-8")
                     tg.create_task(app.desk_data_ingestion.init_desk(desk_id))
+
+
+@router.get("/{id}/realtime/latest", response_model=RealtimeDeskAPIData)
+def get_latest_realtime_desk_data(id: str, request: Request):
+    realtime_data = db_get_latest_realtime_desk_data(request.app.db, id)
+    if realtime_data is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Data for desk ID {id} not found",
+        )
+    return realtime_data

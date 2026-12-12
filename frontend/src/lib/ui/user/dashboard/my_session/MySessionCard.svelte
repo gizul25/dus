@@ -5,7 +5,7 @@
 	import AvailabilitySelect from './AvailabilitySelect.svelte';
 	import CheckInDialog from './CheckInDialog.svelte';
 
-	let { isCheckedIn = $bindable() } = $props();
+	let { isCheckedIn, deskSession, desk, requestCheckOut } = $props();
 	let checkInDialogOpen = $state(false);
 </script>
 
@@ -17,15 +17,17 @@
 		{#if isCheckedIn}
 			<div class="flex flex-col items-center gap-1">
 				<p class="text-sm text-muted-foreground">Checked in at</p>
-				<p class="text-2xl font-semibold">Desk B019</p>
+				<p class="text-2xl font-semibold">{desk?.name}</p>
 			</div>
 			<Separator />
 			<div class="flex items-center justify-between gap-2">
 				<p class="text-sm text-muted-foreground">Session time</p>
+				<!-- TODO: make it update -->
 				<p class="tabular-num text-xl font-semibold">08:23</p>
 			</div>
 			<div class="flex items-center justify-between gap-2">
 				<p class="text-sm text-muted-foreground">Availability</p>
+				<!-- TODO: make it update -->
 				<AvailabilitySelect />
 			</div>
 		{:else}
@@ -37,7 +39,7 @@
 	</Card.Content>
 	<Card.Footer class="justify-center p-2">
 		{#if isCheckedIn}
-			<Button onclick={() => (isCheckedIn = false)} variant="outline" class="">Check out</Button>
+			<Button onclick={requestCheckOut} variant="outline" class="">Check out</Button>
 		{:else}
 			<Button onclick={() => (checkInDialogOpen = true)} class="">Check in</Button>
 		{/if}

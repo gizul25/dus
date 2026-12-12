@@ -2,7 +2,7 @@ import { createColumnHelper, renderComponent } from "@tanstack/svelte-table";
 import type { DataTableFeatures } from "#lib/ui/admin/table/data-table-features.js";
 import DataTableCheckbox from "./DataTableCheckbox.svelte";
 import DataTableActions from "./DataTableActions.svelte";
-import type { Desk } from "#lib/api/admin/desks.ts";
+import type { Desk } from "#lib/api/desks.ts";
 
 const columnHelper = createColumnHelper<DataTableFeatures, Desk>();
 
