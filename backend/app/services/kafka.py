@@ -10,6 +10,18 @@ logger = logging.getLogger(__name__)
 
 
 async def kafka_consumer_add(app: FastAPI, consumer: AIOKafkaConsumer, processor_fn):
+    if app.lifespan_ready_event.is_set():
+        await kafka_consumer_init(app, consumer, processor_fn)
+        return
+
+    if not hasattr(app, "kafka_pending_consumers"):
+        app.kafka_pending_consumers = {}
+
+    logger.info(f"appended pending consumer {consumer}")
+    app.kafka_pending_consumers[consumer] = processor_fn
+
+
+async def kafka_consumer_init(app: FastAPI, consumer: AIOKafkaConsumer, processor_fn):
     while True:
         try:
             logger.info(f"starting consumer {consumer}")
@@ -20,14 +32,37 @@ async def kafka_consumer_add(app: FastAPI, consumer: AIOKafkaConsumer, processor
             await asyncio.sleep(1)
 
     task = asyncio.create_task(processor_fn(app, consumer))
+
     if not hasattr(app, "kafka_consumers"):
         app.kafka_consumers = []
 
-    logger.info(f"appended consumer {consumer}")
+    logger.info(f"initialized consumer {consumer}")
     app.kafka_consumers.append((consumer, task))
+
+    if hasattr(app, "kafka_pending_consumers"):
+        del app.kafka_pending_consumers[consumer]
+
+
+# TODO: set async thread count
+async def kafka_consumer_init_all(app: FastAPI):
+    if not hasattr(app, "kafka_pending_consumers"):
+        logger.info("no customers to init")
+        return
+
+    logger.info("initializing all customers")
+    tasks = []
+    for customer in app.kafka_pending_consumers:
+        processor_fn = app.kafka_pending_consumers[customer]
+        tasks.append(kafka_consumer_init(app, customer, processor_fn))
+
+    await asyncio.gather(*tasks)
+    logger.info("all customers initialized")
 
 
 async def kafka_consumer_stop_all(app: FastAPI):
+    if hasattr(app, "kafka_pending_consumers"):
+        app.kafka_pending_consumers = None
+
     if not hasattr(app, "kafka_consumers"):
         logger.info("no customers to stop")
         return
@@ -103,9 +138,7 @@ async def kafka_timer_producer_stop(app: FastAPI):
     app.timer_producer = None
 
 
-async def kafka_send_event(
-    app: FastAPI, topic: str, key: str, value: str | dict
-):
+async def kafka_send_event(app: FastAPI, topic: str, key: str, value: str | dict):
     key = key.encode("utf-8")
     if isinstance(value, dict):
         value = json.dumps(value).encode("utf-8")

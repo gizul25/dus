@@ -3,6 +3,7 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
+import httpx
 import pymongo
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,7 +16,7 @@ from .services import desk_data_ingestion, desk_profile, desk_session, kafka, ti
 
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
+    format="%(asctime)s [%(levelname)s] [%(name)s]: %(message)s",
 )
 
 logger = logging.getLogger(__name__)
@@ -25,16 +26,25 @@ async def lifespan(app: FastAPI):
     logger.info("lifespan starting")
 
     app.lifespan_ready_event = asyncio.Event()
-    app.mongo_client = pymongo.MongoClient(os.environ["MONGODB_URL"])
+    # TODO: adjust timeout after testing error handling
+    app.mongo_client = pymongo.MongoClient(os.environ["MONGODB_URL"], connect=True, timeoutMS=3000)
     db_name = os.environ["DBNAME"]
     app.db = app.mongo_client[db_name]
     app.db["users"].create_index("email", unique=True)
+
+    app.desk_rest_api_url = os.environ["DESK_REST_API_URL"]
+    app.desk_rest_api_key = os.environ["DESK_REST_API_KEY"]
+    app.backend_hostname = os.environ["BACKEND_HOSTNAME"]
+    app.ws_hostname = "http://ws:7000"
+    app.http_client = httpx.AsyncClient(timeout=3)
 
     await kafka.kafka_producer_start(app)
     await timer.lifespan_start(app)
     await desk_data_ingestion.lifespan_start(app)
     await service_desk.lifespan_start(app)
     await desk_session.lifespan_start(app)
+
+    await kafka.kafka_consumer_init_all(app)
 
     app.lifespan_ready_event.set()
 
@@ -47,9 +57,10 @@ async def lifespan(app: FastAPI):
     await kafka.kafka_consumer_stop_all(app)
     await kafka.kafka_producer_stop(app)
     await timer.lifespan_stop(app)
-    await desk_data_ingestion.lifespan_stop(app)
+    
     app.mongo_client.close()
     app.mongo_client = None
+    app.http_client = None
     app.db = None
 
     logger.info("lifespan closed")

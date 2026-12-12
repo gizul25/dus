@@ -99,7 +99,6 @@ class HeightControlIntegrationReal(HeightControlIntegration):
 async def lifespan_start(app: FastAPI):
     integration = HeightControlIntegrationReal(app)
     app.height_control = HeightControl(app.db, integration)
-    app.ws_hostname = "http://ws:7000"
     consumer = AIOKafkaConsumer(
         "websocket_message_received",
         "desk_data_ingestion_realtime_desk_fetch",

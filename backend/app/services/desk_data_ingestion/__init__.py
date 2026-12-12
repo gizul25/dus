@@ -71,10 +71,6 @@ class DeskDataIngestionIntegrationReal(DeskDataIngestionIntegration):
 
 # Other services are not initialized here, do not call them
 async def lifespan_start(app: FastAPI):
-    app.desk_rest_api_url = os.environ["DESK_REST_API_URL"]
-    app.desk_rest_api_key = os.environ["DESK_REST_API_KEY"]
-    app.backend_hostname = os.environ["BACKEND_HOSTNAME"]
-    app.http_client = httpx.AsyncClient(timeout=3)
     app.db.last_desk_api_fetch.create_index(
         "next_realtime_desk_fetch_timer_id", unique=True
     )
@@ -95,10 +91,6 @@ async def lifespan_start(app: FastAPI):
     )
 
     await kafka_consumer_add(app, consumer, process_kafka_messages)
-
-
-async def lifespan_stop(app: FastAPI):
-    app.http_client = None
 
 
 async def process_kafka_messages(app: FastAPI, consumer: AIOKafkaConsumer):
