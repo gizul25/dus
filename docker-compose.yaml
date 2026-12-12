@@ -33,7 +33,7 @@ services:
       DESK_REST_API_URL: http://desk-sim:7080/api/v2
       DESK_REST_API_KEY: E9Y2LxT4g1hQZ7aD8nR3mWx5P0qK6pV7
       BACKEND_HOSTNAME: http://nginx:8080/api
-      # DEBUGGER: 1
+      DEBUGGER: 1
     ports:
       - 8000:8000
       # Debug port

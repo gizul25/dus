@@ -30,7 +30,7 @@ async def kafka_consumer_add(app: FastAPI, consumer: AIOKafkaConsumer, processor
 
 async def kafka_consumer_stop_all(app: FastAPI):
     if not hasattr(app, "kafka_consumers"):
-        logger.info(f"no customers to stop")
+        logger.info("no customers to stop")
         return
 
     for kafka_consumer in app.kafka_consumers:
