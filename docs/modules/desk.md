@@ -13,3 +13,10 @@
 
 - https://docs.python.org/3/library/asyncio-sync.html#asyncio.Event
 - https://docs.python.org/3/library/asyncio-task.html#asyncio.Task
+- https://docs.python.org/3/library/traceback.html
+- https://www.mongodb.com/docs/languages/python/pymongo-driver/current/reference/migration/
+- https://pymongo.readthedocs.io/en/stable/api/pymongo/asynchronous/mongo_client.html#pymongo.asynchronous.mongo_client.AsyncMongoClient
+- https://github.com/garabik/grc
+- https://regex101.com/
+- https://statico.github.io/ansi-color-picker/
+- https://stackoverflow.com/questions/60593604/importerror-attempted-relative-import-with-no-known-parent-package
