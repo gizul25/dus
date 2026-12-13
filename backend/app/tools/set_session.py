@@ -2,7 +2,7 @@ import asyncio
 from pprint import pprint
 
 import httpx
-from api import AuthAPI, DeskDataIngestionAPI, DeskSessionAPI
+from api import AuthAPI, DeskDataIngestionAPI, DeskProfileAPI, DeskSessionAPI
 
 
 # TODO: API gets blocked sometimes, after it would be running for awhile, sometimes 502
@@ -26,20 +26,49 @@ async def run():
     admin_desk_session_api = DeskSessionAPI("http://nginx:8080/api", admin_client)
     user_desk_session_api = DeskSessionAPI("http://nginx:8080/api", user_client)
     desk_data_ingestion_api = DeskDataIngestionAPI("http://nginx:8080/api", user_client)
+    desk_profile_api = DeskProfileAPI("http://nginx:8080/api", user_client)
 
-    sessions = await admin_desk_session_api.list_sessions()
-    pprint(sessions)
+    desk_profiles = await desk_profile_api.get_desk_profiles()
+    pprint(desk_profiles)
 
-    session = await user_desk_session_api.check_in(
-        "3f457c7f-5d52-4767-89a9-459ed8a8ef5f"
-    )
-    pprint(session)
+    await desk_profile_api.create_desk_profile({
+        "name": "Standing",
+        "desk_height_mm": 1050,
+    })
 
-    sessions = await admin_desk_session_api.list_sessions()
-    pprint(sessions)
+    await desk_profile_api.create_desk_profile({
+        "name": "Sitting",
+        "desk_height_mm": 680,
+    })
+
+    await desk_profile_api.create_desk_profile({
+        "name": "Reading",
+        "desk_height_mm": 720,
+    })
+
+    await desk_profile_api.create_desk_profile({
+        "name": "Meeting",
+        "desk_height_mm": 800,
+    })
+
+    desk_profiles = await desk_profile_api.get_desk_profiles()
+    pprint(desk_profiles)
+
+    # sessions = await admin_desk_session_api.list_sessions()
+    # pprint(sessions)
+
+    # session = await user_desk_session_api.check_in(
+    #     "3f457c7f-5d52-4767-89a9-459ed8a8ef5f"
+    # )
+    # pprint(session)
+
+    # sessions = await admin_desk_session_api.list_sessions()
+    # pprint(sessions)
 
     # latest_realtime_data = await desk_data_ingestion_api.get_latest_realtime_desk_data("3f457c7f-5d52-4767-89a9-459ed8a8ef5f")
     # print('latest_realtime_data', latest_realtime_data)
+
+
 
 
 

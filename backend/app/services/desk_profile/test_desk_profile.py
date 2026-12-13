@@ -15,7 +15,7 @@ def test_user(client):
         "last_name": "User",
         "email": "user@example.com",
         "password": PasswordHasher().hash("test123"),
-        "role": "user"
+        "role": "user",
     }
 
     mongo_url = os.environ["MONGODB_URL"]
@@ -41,10 +41,9 @@ async def test_get_profiles_unauthenticated(client):
 
 @pytest.mark.anyio
 async def test_get_user(client, test_user):
-    response = await client.post("/auth/login", json={
-        "email": "user@example.com",
-        "password": "test123"
-    })
+    response = await client.post(
+        "/auth/login", json={"email": "user@example.com", "password": "test123"}
+    )
 
     assert response.status_code == 200
 
@@ -54,17 +53,15 @@ async def test_get_user(client, test_user):
 
 @pytest.mark.anyio
 async def test_create_desk_profile(client, test_user, mock_kafka):
-    response = await client.post("/auth/login", json={
-        "email": "user@example.com",
-        "password": "test123"
-    })
+    response = await client.post(
+        "/auth/login", json={"email": "user@example.com", "password": "test123"}
+    )
 
     assert response.status_code == 200
 
-    response1 = await client.post("/desk-profiles/", json={
-        "name": "Standing",
-        "desk_height_mm": 100
-    })
+    response1 = await client.post(
+        "/desk-profiles/", json={"name": "Standing", "desk_height_mm": 100}
+    )
     assert response1.status_code == 201
 
     profile_id = response1.json()
@@ -78,24 +75,22 @@ async def test_create_desk_profile(client, test_user, mock_kafka):
 
 @pytest.mark.anyio
 async def test_create_update_desk_profile(client, test_user, mock_kafka):
-    response = await client.post("/auth/login", json={
-        "email": "user@example.com",
-        "password": "test123"
-    })
+    response = await client.post(
+        "/auth/login", json={"email": "user@example.com", "password": "test123"}
+    )
 
     assert response.status_code == 200
 
-    response1 = await client.post("/desk-profiles/", json={
-        "name": "Sitting",
-        "desk_height_mm": 700
-    })
+    response1 = await client.post(
+        "/desk-profiles/", json={"name": "Sitting", "desk_height_mm": 700}
+    )
     assert response1.status_code == 201
 
     profile_id = response1.json()
-    response2 = await client.put(f"/desk-profiles/{profile_id}", json={
-        "name": "Standing",
-        "desk_height_mm": 1100
-    })
+    response2 = await client.put(
+        f"/desk-profiles/{profile_id}",
+        json={"name": "Standing", "desk_height_mm": 1100},
+    )
     assert response2.status_code == 200
 
     assert response2.json()["name"] == "Standing"
@@ -108,17 +103,15 @@ async def test_create_update_desk_profile(client, test_user, mock_kafka):
 
 @pytest.mark.anyio
 async def test_delete_desk_profile(client, test_user, mock_kafka):
-    response = await client.post("/auth/login", json={
-        "email": "user@example.com",
-        "password": "test123"
-    })
+    response = await client.post(
+        "/auth/login", json={"email": "user@example.com", "password": "test123"}
+    )
 
     assert response.status_code == 200
 
-    response1 = await client.post("/desk-profiles/", json={
-        "name": "Sitting",
-        "desk_height_mm": 700
-    })
+    response1 = await client.post(
+        "/desk-profiles/", json={"name": "Sitting", "desk_height_mm": 700}
+    )
     assert response1.status_code == 201
 
     profile_id = response1.json()
@@ -131,10 +124,9 @@ async def test_delete_desk_profile(client, test_user, mock_kafka):
 
 @pytest.mark.anyio
 async def test_profile_not_found(client, test_user, mock_kafka):
-    response = await client.post("/auth/login", json={
-        "email": "user@example.com",
-        "password": "test123"
-    })
+    response = await client.post(
+        "/auth/login", json={"email": "user@example.com", "password": "test123"}
+    )
     assert response.status_code == 200
 
     profile_id = "Jack-Reacher"
@@ -142,10 +134,9 @@ async def test_profile_not_found(client, test_user, mock_kafka):
     response = await client.get(f"/desk-profiles/{profile_id}")
     assert response.status_code == 404
 
-    response1 = await client.put(f"/desk-profiles/{profile_id}", json={
-        "name": "Sitting",
-        "desk_height_mm": 700
-    })
+    response1 = await client.put(
+        f"/desk-profiles/{profile_id}", json={"name": "Sitting", "desk_height_mm": 700}
+    )
     assert response1.status_code == 404
 
     response2 = await client.delete(f"/desk-profiles/{profile_id}")
@@ -154,67 +145,65 @@ async def test_profile_not_found(client, test_user, mock_kafka):
 
 @pytest.mark.anyio
 async def test_invalid_desk_profile(client, test_user, mock_kafka):
-    response = await client.post("/auth/login", json={
-        "email": "user@example.com",
-        "password": "test123"
-    })
+    response = await client.post(
+        "/auth/login", json={"email": "user@example.com", "password": "test123"}
+    )
     assert response.status_code == 200
 
-    response1 = await client.post("/desk-profiles/", json={
-        "name": "",
-        "desk_height_mm": 700
-    })
+    response1 = await client.post(
+        "/desk-profiles/", json={"name": "", "desk_height_mm": 700}
+    )
     assert response1.status_code == 422
 
-    response2 = await client.post("/desk-profiles/", json={
-        "name": "Sitting",
-        "desk_height_mm": -100
-    })
+    response2 = await client.post(
+        "/desk-profiles/", json={"name": "Sitting", "desk_height_mm": -100}
+    )
     assert response2.status_code == 422
 
-    response3 = await client.post("/desk-profiles/", json={
-        "name": "Sitting",
-    })
+    response3 = await client.post(
+        "/desk-profiles/",
+        json={
+            "name": "Sitting",
+        },
+    )
     assert response3.status_code == 422
 
-    response4 = await client.post("/desk-profiles/", json={
-        "name": "Sitting",
-        "desk_height_mm": 700
-    })
+    response4 = await client.post(
+        "/desk-profiles/", json={"name": "Sitting", "desk_height_mm": 700}
+    )
 
     assert response4.status_code == 201
     profile_id = response4.json()
 
-    response4 = await client.put(f"/desk-profiles/{profile_id}", json={
-        "name": "Standing",
-    })
+    response4 = await client.put(
+        f"/desk-profiles/{profile_id}",
+        json={
+            "name": "Standing",
+        },
+    )
     assert response4.status_code == 422
 
 
 @pytest.mark.anyio
 async def test_desk_profile_pagination(client, test_user, mock_kafka):
-    response = await client.post("/auth/login", json={
-        "email": "user@example.com",
-        "password": "test123"
-    })
+    response = await client.post(
+        "/auth/login", json={"email": "user@example.com", "password": "test123"}
+    )
     assert response.status_code == 200
 
-    response1 = await client.post("/desk-profiles/", json={
-        "name": "Sitting",
-        "desk_height_mm": 700
-    })
+    response1 = await client.post(
+        "/desk-profiles/", json={"name": "Sitting", "desk_height_mm": 700}
+    )
     assert response1.status_code == 201
 
-    response2 = await client.post("/desk-profiles/", json={
-        "name": "Sitting",
-        "desk_height_mm": 1100
-    })
+    response2 = await client.post(
+        "/desk-profiles/", json={"name": "Sitting", "desk_height_mm": 1100}
+    )
     assert response2.status_code == 201
 
-    response3 = await client.post("/desk-profiles/", json={
-        "name": "Work",
-        "desk_height_mm": 800
-    })
+    response3 = await client.post(
+        "/desk-profiles/", json={"name": "Work", "desk_height_mm": 800}
+    )
     assert response3.status_code == 201
 
     response5 = await client.get("/desk-profiles/?offset=0&limit=2")
@@ -238,16 +227,14 @@ async def test_desk_profile_pagination(client, test_user, mock_kafka):
 
 @pytest.mark.anyio
 async def test_repeated_deletion(client, test_user, mock_kafka):
-    response = await client.post("/auth/login", json={
-        "email": "user@example.com",
-        "password": "test123"
-    })
+    response = await client.post(
+        "/auth/login", json={"email": "user@example.com", "password": "test123"}
+    )
     assert response.status_code == 200
 
-    response1 = await client.post("/desk-profiles/", json={
-        "name": "Sitting",
-        "desk_height_mm": 700
-    })
+    response1 = await client.post(
+        "/desk-profiles/", json={"name": "Sitting", "desk_height_mm": 700}
+    )
     assert response1.status_code == 201
 
     profile_id = response1.json()
@@ -261,16 +248,14 @@ async def test_repeated_deletion(client, test_user, mock_kafka):
 
 @pytest.mark.anyio
 async def test_profile_ownership(client, test_user, mock_kafka):
-    response = await client.post("/auth/login", json={
-        "email": "user@example.com",
-        "password": "test123"
-    })
+    response = await client.post(
+        "/auth/login", json={"email": "user@example.com", "password": "test123"}
+    )
     assert response.status_code == 200
 
-    response1 = await client.post("/desk-profiles/", json={
-        "name": "Sitting",
-        "desk_height_mm": 700
-    })
+    response1 = await client.post(
+        "/desk-profiles/", json={"name": "Sitting", "desk_height_mm": 700}
+    )
     assert response1.status_code == 201
 
     profile_id = response1.json()
@@ -281,7 +266,7 @@ async def test_profile_ownership(client, test_user, mock_kafka):
         "last_name": "User",
         "email": "user2@example.com",
         "password": PasswordHasher().hash("test456"),
-        "role": "user"
+        "role": "user",
     }
 
     mongo_url = os.environ["MONGODB_URL"]
@@ -289,19 +274,18 @@ async def test_profile_ownership(client, test_user, mock_kafka):
     with MongoClient(mongo_url) as mongo:
         mongo["testdb"]["users"].insert_one(user)
 
-    response2 = await client.post("/auth/login", json={
-        "email": "user2@example.com",
-        "password": "test456"
-    })
+    response2 = await client.post(
+        "/auth/login", json={"email": "user2@example.com", "password": "test456"}
+    )
     assert response2.status_code == 200
 
     response3 = await client.get(f"/desk-profiles/{profile_id}")
     assert response3.status_code == 404
 
-    response4 = await client.put(f"/desk-profiles/{profile_id}", json={
-        "name": "Standing",
-        "desk_height_mm": 1100
-    })
+    response4 = await client.put(
+        f"/desk-profiles/{profile_id}",
+        json={"name": "Standing", "desk_height_mm": 1100},
+    )
     assert response4.status_code == 404
 
     response5 = await client.delete(f"/desk-profiles/{profile_id}")
@@ -310,10 +294,9 @@ async def test_profile_ownership(client, test_user, mock_kafka):
     response6 = await client.get("/desk-profiles/")
     assert response6.status_code == 200 and response6.json() == []
 
-    response7 = await client.post("/auth/login", json={
-        "email": "user@example.com",
-        "password": "test123"
-    })
+    response7 = await client.post(
+        "/auth/login", json={"email": "user@example.com", "password": "test123"}
+    )
     assert response7.status_code == 200
 
     response8 = await client.get(f"/desk-profiles/{profile_id}")
@@ -321,18 +304,17 @@ async def test_profile_ownership(client, test_user, mock_kafka):
     assert response8.json()["name"] == "Sitting"
     assert response8.json()["desk_height_mm"] == 700
 
+
 @pytest.mark.anyio
 async def test_kafka_events(client, test_user, mock_kafka):
-    response = await client.post("/auth/login", json={
-        "email": "user@example.com",
-        "password": "test123"
-    })
+    response = await client.post(
+        "/auth/login", json={"email": "user@example.com", "password": "test123"}
+    )
     assert response.status_code == 200
 
-    response1 = await client.post("/desk-profiles/", json={
-        "name": "Sitting",
-        "desk_height_mm": 700
-    })
+    response1 = await client.post(
+        "/desk-profiles/", json={"name": "Sitting", "desk_height_mm": 700}
+    )
     assert response1.status_code == 201
 
     profile_id = response1.json()
@@ -342,10 +324,10 @@ async def test_kafka_events(client, test_user, mock_kafka):
     assert args[1] == "desk_profile_created"
     assert args[2] == profile_id
 
-    response2 = await client.put(f"/desk-profiles/{profile_id}", json={
-        "name": "Standing",
-        "desk_height_mm": 1100
-    })
+    response2 = await client.put(
+        f"/desk-profiles/{profile_id}",
+        json={"name": "Standing", "desk_height_mm": 1100},
+    )
     assert response2.status_code == 200
     assert mock_kafka.await_count == 2
 
@@ -363,18 +345,17 @@ async def test_kafka_events(client, test_user, mock_kafka):
     assert payload["new_profile"]["name"] == "Standing"
     assert payload["new_profile"]["desk_height_mm"] == 1100
 
+
 @pytest.mark.anyio
 async def test_kafka_failure(client, test_user, mock_kafka):
-    response = await client.post("/auth/login", json={
-        "email": "user@example.com",
-        "password": "test123"
-    })
+    response = await client.post(
+        "/auth/login", json={"email": "user@example.com", "password": "test123"}
+    )
     assert response.status_code == 200
 
     mock_kafka.side_effect = RuntimeError("Kafka unavailable")
 
     with pytest.raises(RuntimeError, match="Kafka unavailable"):
-        await client.post("/desk-profiles/", json={
-            "name": "Sitting",
-            "desk_height_mm": 700
-        })
+        await client.post(
+            "/desk-profiles/", json={"name": "Sitting", "desk_height_mm": 700}
+        )

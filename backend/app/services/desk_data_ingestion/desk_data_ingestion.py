@@ -82,7 +82,6 @@ class DeskDataIngestion:
 
     async def init_desk(self, desk_id: str):
         logger.info(f"Init desk: {desk_id}")
-        raise Exception("event processing failed")
 
         # Any errors here will cause leaking timer resource
         next_realtime_desk_fetch_timestamp = datetime.now(timezone.utc) + timedelta(

@@ -76,9 +76,13 @@ async def load_timers(app: FastAPI):
         timer for timer in timers if hash_is_this_instance(app, timer["_id"])
     ]
     logger.info(f"instance_timers: (length: {len(instance_timers)}) {instance_timers}")
+
+    # TODO: handling lifespan stop
+    app.init_timer_task_handler = TaskHandler()
+
     for timer in instance_timers:
         timer["trigger_timestamp"] = datetime_parse(timer["trigger_timestamp"])
-        app.timer_instance.timer_create(timer["_id"], timer["trigger_timestamp"])
+        app.timer_instance.timer_create(app.init_timer_task_handler, timer["_id"], timer["trigger_timestamp"])
     logger.info("loading timers finished")
 
 
