@@ -6,7 +6,7 @@
 	import DeleteDeskDialog from './DeleteDeskDialog.svelte';
 	import EditDeskDialog from './EditDeskDialog.svelte';
 	import { columns } from './columns.js';
-	import { createDesk, deleteDesk, getDesks, updateDesk, type Desk } from '#lib/api/admin/desks.js';
+	import { createDesk, deleteDesk, getDesks, updateDesk, type Desk } from '#lib/api/desks.js';
 
 	let data: Desk[] | null = $state(null);
 

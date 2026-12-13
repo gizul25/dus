@@ -20,6 +20,7 @@ export type MetricKey =
 
 export interface Desk {
 	id: string;
+	name: string;
 	occupied: boolean;
 	timeUsedMin: number;
 	uniqueUsers: number;
@@ -35,6 +36,7 @@ export interface CurrentUser {
 	standingMin: number;
 	sittingMin: number;
 	deskId: string | null;
+	deskName: string | null;
 	status: SessionStatus | null;
 	sessionStartedAt: string | null;
 }

@@ -9,10 +9,17 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .desk_reminder import reminder
-from .routers import auth, desk, infoboard, telemetry, user
+from .routers import auth, desk, telemetry, user
 from .routers.admin import users as admin_users
 from .services import desk as service_desk
-from .services import desk_data_ingestion, desk_profile, desk_session, kafka, timer
+from .services import (
+    desk_data_ingestion,
+    desk_profile,
+    desk_session,
+    infoboard,
+    kafka,
+    timer,
+)
 
 logging.basicConfig(
     level=logging.INFO,

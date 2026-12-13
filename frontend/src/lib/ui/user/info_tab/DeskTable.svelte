@@ -130,7 +130,7 @@
 							</span>
 						</Table.Cell>
 						<Table.Cell class="whitespace-nowrap font-semibold tabular-nums">
-							{desk.id}
+							{desk.name}
 						</Table.Cell>
 						<Table.Cell class="whitespace-nowrap">
 							{#if desk.occupied}

@@ -27,12 +27,12 @@ class Infoboard {
 	sessionDurationMin = $derived.by(() => {
 		void this.nowTick;
 		if (!this.currentUser?.sessionStartedAt) {
-            return 0;
-        }
+			return 0;
+		}
 		const start = new Date(this.currentUser.sessionStartedAt).getTime();
 		if (Number.isNaN(start)) {
-            return 0;
-        }
+			return 0;
+		}
 		return Math.max(0, (Date.now() - start) / 60000);
 	});
 
@@ -58,17 +58,17 @@ class Infoboard {
 
 	setTimeframe = async (tf: Timeframe) => {
 		if (tf === this.timeframe) {
-            return;
-        }
+			return;
+		}
 		const prev = this.timeframe;
 		this.timeframe = tf;
 		const result = await this.fetchInfoboard();
 		if (result) {
-            this.applyData(result);
-        }
+			this.applyData(result);
+		}
 		else {
-            this.timeframe = prev;
-        }
+			this.timeframe = prev;
+		}
 	};
 
 	async load() {
@@ -90,8 +90,8 @@ class Infoboard {
 		try {
 			const result = await this.fetchInfoboard();
 			if (result) {
-                this.applyData(result);
-            }
+				this.applyData(result);
+			}
 		} finally {
 			this.nowTick++;
 		}
@@ -136,8 +136,8 @@ class Infoboard {
 				return null;
 			}
 			if (!meRes.ok || !desksRes.ok) {
-                return null;
-            }
+				return null;
+			}
 			return { me: await meRes.json(), desks: await desksRes.json() };
 		} catch {
 			return null;
@@ -150,12 +150,14 @@ class Infoboard {
 			standingMin: me.standing_min,
 			sittingMin: me.sitting_min,
 			deskId: me.desk_id,
+			deskName: me.desk_name,
 			status: (me.status ?? null) as SessionStatus | null,
 			sessionStartedAt: me.session_started_at ?? null
 		};
 
 		this.desks = (deskList as any[]).map((d) => ({
 			id: d.id,
+			name: d.name,
 			occupied: d.occupied,
 			timeUsedMin: d.time_used_min,
 			uniqueUsers: d.unique_users,

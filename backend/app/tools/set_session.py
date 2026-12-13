@@ -14,7 +14,7 @@ async def run():
         {"email": "admin@example.com", "password": "admin123", "mode": "admin"}
     )
     user_token = await auth_api.login(
-        {"email": "user@example.com", "password": "test123", "mode": "user"}
+        {"email": "admin@example.com", "password": "admin123", "mode": "user"}
     )
     print(f"admin_token: {admin_token}")
     print(f"user_token: {user_token}")
@@ -27,19 +27,19 @@ async def run():
     user_desk_session_api = DeskSessionAPI("http://nginx:8080/api", user_client)
     desk_data_ingestion_api = DeskDataIngestionAPI("http://nginx:8080/api", user_client)
 
-    # sessions = await admin_desk_session_api.list_sessions()
-    # pprint(sessions)
+    sessions = await admin_desk_session_api.list_sessions()
+    pprint(sessions)
 
-    # session = await user_desk_session_api.check_in(
-    #     "3f457c7f-5d52-4767-89a9-459ed8a8ef5f"
-    # )
-    # pprint(session)
+    session = await user_desk_session_api.check_in(
+        "3f457c7f-5d52-4767-89a9-459ed8a8ef5f"
+    )
+    pprint(session)
 
-    # sessions = await admin_desk_session_api.list_sessions()
-    # pprint(sessions)
+    sessions = await admin_desk_session_api.list_sessions()
+    pprint(sessions)
 
-    latest_realtime_data = await desk_data_ingestion_api.get_latest_realtime_desk_data("3f457c7f-5d52-4767-89a9-459ed8a8ef5f")
-    print('latest_realtime_data', latest_realtime_data)
+    # latest_realtime_data = await desk_data_ingestion_api.get_latest_realtime_desk_data("3f457c7f-5d52-4767-89a9-459ed8a8ef5f")
+    # print('latest_realtime_data', latest_realtime_data)
 
 
 

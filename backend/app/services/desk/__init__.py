@@ -69,7 +69,7 @@ class HeightControlIntegrationReal(HeightControlIntegration):
         self.app = app
 
     async def set_desk_height(self, desk_id: str, desired_desk_height_mm: int):
-        res = self.app.db_async.desks.find_one({"_id": desk_id}, {"desk_rest_id": 1})
+        res = await self.app.db_async.desks.find_one({"_id": desk_id}, {"desk_rest_id": 1})
         desk_rest_id = res["desk_rest_id"]
 
         res = await self.app.http_client.put(
@@ -168,7 +168,7 @@ async def get_desks(
     offset: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
 ):
-    col: Collection = request.app.db_async.desks
+    col = request.app.db_async.desks
     # TODO: does it need sorting? probably.
     desks = await col.find(limit=limit, skip=offset).to_list()
     return desks

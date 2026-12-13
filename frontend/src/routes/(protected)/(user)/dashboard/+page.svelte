@@ -36,7 +36,7 @@
 		deskSession = await getUserSession(userId);
 		console.log('deskSession', deskSession);
 		isCheckedIn = deskSession !== null;
-		if (deskSession?.id === null) {
+		if (deskSession?.id == null) {
 			desk = null;
 			return;
 		}
