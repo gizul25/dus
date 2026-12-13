@@ -1,12 +1,14 @@
 <script lang="ts">
-	import type { Desk, EditTool, FilterKey, Floor, CellPos } from '../types';
+	import type { Desk, EditTool, FilterKey, Floor, CellPos, Room } from '../types';
 	import { CELL_SIZE, STAGE_SIZE_PX } from '../constants';
 	import { getViewportCtx } from '../store/viewportContext';
-	import { roomCentroid } from '../roomPath';
+	import { viewStore } from '../store/view.svelte';
 	import RoomLayer from './RoomLayer.svelte';
 	import DeskLayer from './DeskLayer.svelte';
+	import DeskPopup from '../chrome/DeskPopup.svelte';
 	import RoomPopup from '../chrome/RoomPopup.svelte';
 	import CellActionPopup from '../chrome/CellActionPopup.svelte';
+	import DraggablePopup from '../chrome/DraggablePopup.svelte';
 
 	interface Props {
 		floor: Floor;
@@ -72,10 +74,14 @@
 	let paintLastKey = '';
 
 	function overlayDown(e: PointerEvent) {
-		if (mode !== 'edit' || tool !== 'select') return;
+		if (mode !== 'edit' || tool !== 'select') {
+			return;
+		}
 		e.stopPropagation();
 		e.preventDefault();
-		if (e.button !== 0) return;
+		if (e.button !== 0) {
+			return;
+		}
 		const { gx, gy } = cellFromPointer(e);
 		const key = cellKey(gx, gy);
 		const roomAtCell = floor.rooms.find((r) => r.cells.includes(key));
@@ -94,7 +100,9 @@
 	}
 
 	function overlayMove(e: PointerEvent) {
-		if (!painting) return;
+		if (!painting) {
+			return;
+		}
 		const { gx, gy } = cellFromPointer(e);
 		const key = cellKey(gx, gy);
 		if (key !== paintLastKey && !paintBuf.includes(key)) {
@@ -104,51 +112,135 @@
 	}
 
 	function overlayUp() {
-		if (!painting) return;
+		if (!painting) {
+			return;
+		}
 		const cells = paintBuf;
 		painting = false;
 		paintBuf = [];
 		paintLastKey = '';
-		if (cells.length > 0) onRoomPaint(cells);
+		if (cells.length > 0) {
+			onRoomPaint(cells);
+		}
 	}
 
 	function overlayContextMenu(e: MouseEvent) {
-		if (mode !== 'edit' || tool !== 'select' || !selectedRoomId) return;
+		if (mode !== 'edit' || tool !== 'select' || !selectedRoomId) {
+			return;
+		}
 		e.preventDefault();
 		const { gx, gy } = cellFromPointer(e);
 		const key = cellKey(gx, gy);
 		const room = floor.rooms.find((r) => r.id === selectedRoomId);
-		if (room && room.cells.includes(key)) onRoomErase([key]);
+		if (room && room.cells.includes(key)) {
+			onRoomErase([key]);
+		}
 	}
 
 	function onStageClick(e: MouseEvent) {
-		if (mode !== 'view') return;
-		if ((e.target as HTMLElement).closest('[data-interactive]')) return;
+		if (mode !== 'view') {
+			return;
+		}
+		if ((e.target as HTMLElement).closest('[data-interactive]')) {
+			return;
+		}
 		onEmptyClick();
 	}
 
-	const roomPopupStyle = $derived.by(() => {
-		if (!selectedRoomId || !vp) return '';
-		const room = floor.rooms.find((r) => r.id === selectedRoomId);
-		if (!room) return '';
-		const c = roomCentroid(room);
-		const cx = c.cx * CELL_SIZE;
-		const cy = c.cy * CELL_SIZE;
-		const vb = vp.visibleBounds();
-		const above = cy > (vb.minY + vb.maxY) / 2;
-		const ty = above ? 'calc(-100% - 8px)' : '8px';
-		return `left:${cx}px;top:${cy}px;transform:translate(-50%, ${ty});`;
-	});
+	function roomTopRight(room: Room): { x: number; y: number } {
+		let minY = Infinity;
+		for (const c of room.cells) {
+			const y = Number(c.split(',')[1]);
+			if (y < minY) {
+				minY = y;
+			}
+		}
+		let maxX = -Infinity;
+		for (const c of room.cells) {
+			const [x, y] = c.split(',').map(Number);
+			if (y === minY && x > maxX) {
+				maxX = x;
+			}
+		}
+		return { x: (maxX + 1) * CELL_SIZE, y: minY * CELL_SIZE };
+	}
 
-	const cellPopupStyle = $derived.by(() => {
-		if (!cellPopup || !vp) return '';
-		const cx = (cellPopup.gx + 0.5) * CELL_SIZE;
+	function roomTopLeft(room: Room): { x: number; y: number } {
+		let minY = Infinity;
+		for (const c of room.cells) {
+			const y = Number(c.split(',')[1]);
+			if (y < minY) {
+				minY = y;
+			}
+		}
+		let minX = Infinity;
+		for (const c of room.cells) {
+			const [x, y] = c.split(',').map(Number);
+			if (y === minY && x < minX) {
+				minX = x;
+			}
+		}
+		return { x: minX * CELL_SIZE, y: minY * CELL_SIZE };
+	}
+
+	function deskAnchor(desk: Desk): { x: number; y: number; transform: string } | null {
+		if (!vp) {
+			return null;
+		}
 		const vb = vp.visibleBounds();
-		const above = (cellPopup.gy + 0.5) * CELL_SIZE > (vb.minY + vb.maxY) / 2;
-		const top = above ? cellPopup.gy * CELL_SIZE : (cellPopup.gy + 1) * CELL_SIZE;
+		const cx = desk.px + desk.pw / 2;
+		const above = desk.py + desk.ph / 2 > (vb.minY + vb.maxY) / 2;
+		if (above) {
+			return { x: cx, y: desk.py, transform: 'translate(-50%, calc(-100% - 8px))' };
+		}
+		return { x: cx, y: desk.py + desk.ph, transform: 'translate(-50%, 8px)' };
+	}
+
+	function roomAnchor(room: Room): { x: number; y: number; transform: string } | null {
+		if (!vp) {
+			return null;
+		}
+		const tr = roomTopRight(room);
+		const vb = vp.visibleBounds();
+		const POPUP_WIDTH = 288;
+		const GAP = 8;
+		if (tr.x + GAP + POPUP_WIDTH <= vb.maxX) {
+			return { x: tr.x + GAP, y: tr.y, transform: 'translate(0, 0)' };
+		}
+		const tl = roomTopLeft(room);
+		return { x: tl.x - GAP, y: tr.y, transform: 'translate(-100%, 0)' };
+	}
+
+	function cellAnchor(cell: CellPos): { x: number; y: number; transform: string } | null {
+		if (!vp) {
+			return null;
+		}
+		const cx = (cell.gx + 0.5) * CELL_SIZE;
+		const vb = vp.visibleBounds();
+		const above = (cell.gy + 0.5) * CELL_SIZE > (vb.minY + vb.maxY) / 2;
+		const y = above ? cell.gy * CELL_SIZE : (cell.gy + 1) * CELL_SIZE;
 		const ty = above ? 'calc(-100% - 4px)' : '4px';
-		return `left:${cx}px;top:${top}px;transform:translate(-50%, ${ty});`;
-	});
+		return { x: cx, y, transform: `translate(-50%, ${ty})` };
+	}
+
+	const deskForPopup = $derived(
+		mode !== 'mini' && selectedDeskId
+			? floor.desks.find((d) => d.id === selectedDeskId) ?? null
+			: null
+	);
+	const deskPos = $derived(deskForPopup ? deskAnchor(deskForPopup) : null);
+	const showDeskPopup = $derived(
+		!!deskForPopup && !!deskPos && !viewStore.deskInteracting && !cellPopup
+	);
+
+	const roomForPopup = $derived(
+		mode === 'edit' && tool === 'select' && selectedRoomId && !cellPopup
+			? floor.rooms.find((r) => r.id === selectedRoomId) ?? null
+			: null
+	);
+	const roomPos = $derived(roomForPopup ? roomAnchor(roomForPopup) : null);
+
+	const cellPos = $derived(cellPopup ? cellAnchor(cellPopup) : null);
 </script>
 
 <div
@@ -180,39 +272,46 @@
 		{selectedDeskId}
 		{onDeskClick}
 		{onDeskUpdate}
-		{onDeskRemove}
-		onClose={onEmptyClick}
 	/>
 
-	{#if mode === 'edit' && tool === 'select' && selectedRoomId && !cellPopup}
-		{@const room = floor.rooms.find((r) => r.id === selectedRoomId)}
-		{#if room}
-			<div
-				data-interactive
-				class="pointer-events-auto absolute z-30"
-				style={roomPopupStyle}
-				onclick={(e) => e.stopPropagation()}
-				role="presentation"
-			>
-				<RoomPopup
-					{room}
-					{recentColors}
-					onRename={(name) => onRoomRename(room.id, name)}
-					onColorChange={(c) => onRoomColorChange(room.id, c)}
-					onDelete={() => onRoomRemove(room.id)}
-					onClose={onEmptyClick}
-				/>
-			</div>
-		{/if}
+	{#if showDeskPopup && deskForPopup && deskPos}
+		<DraggablePopup
+			anchorX={deskPos.x}
+			anchorY={deskPos.y}
+			anchorTransform={deskPos.transform}
+		>
+			<DeskPopup
+				desk={deskForPopup}
+				editable={mode === 'edit'}
+				onRotate={(deg) => onDeskUpdate(deskForPopup.id, { rotation: deg })}
+				onDelete={() => onDeskRemove(deskForPopup.id)}
+				onClose={onEmptyClick}
+			/>
+		</DraggablePopup>
 	{/if}
 
-	{#if cellPopup}
-		<div
-			data-interactive
-			class="pointer-events-auto absolute z-30"
-			style={cellPopupStyle}
-			onclick={(e) => e.stopPropagation()}
-			role="presentation"
+	{#if roomForPopup && roomPos}
+		<DraggablePopup
+			anchorX={roomPos.x}
+			anchorY={roomPos.y}
+			anchorTransform={roomPos.transform}
+		>
+			<RoomPopup
+				room={roomForPopup}
+				{recentColors}
+				onRename={(name) => onRoomRename(roomForPopup.id, name)}
+				onColorChange={(c) => onRoomColorChange(roomForPopup.id, c)}
+				onDelete={() => onRoomRemove(roomForPopup.id)}
+				onClose={onEmptyClick}
+			/>
+		</DraggablePopup>
+	{/if}
+
+	{#if cellPopup && cellPos}
+		<DraggablePopup
+			anchorX={cellPos.x}
+			anchorY={cellPos.y}
+			anchorTransform={cellPos.transform}
 		>
 			<CellActionPopup
 				gx={cellPopup.gx}
@@ -221,6 +320,6 @@
 				onAddRoom={() => onAddRoomAt(cellPopup!.gx, cellPopup!.gy)}
 				onClose={onCloseCellPopup}
 			/>
-		</div>
+		</DraggablePopup>
 	{/if}
 </div>

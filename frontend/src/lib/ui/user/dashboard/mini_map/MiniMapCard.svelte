@@ -5,14 +5,14 @@
 	import MiniMap  from '#lib/ui/user/map/composition/MiniMap.svelte';
 </script>
 
-<Card.Root class="h-full gap-2 py-2">
+<Card.Root class="flex h-full flex-col gap-2 py-2">
 	<Card.Header class="border-b [.border-b]:pb-2">
 		<div class="flex items-center justify-between">
 			<Card.Title class="text-base font-medium">Mini-Map</Card.Title>
 			<Button variant="ghost" size="icon-sm" class="size-6 p-0" href="/map"><RiArrowRightUpLine /></Button>
 		</div>
 	</Card.Header>
-	<Card.Content class="h-full w-full" >
+	<Card.Content class="min-h-100 flex-1 p-2">
 		<MiniMap/>		
 	</Card.Content>
 	<Card.Footer>

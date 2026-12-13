@@ -24,7 +24,10 @@ function hexRgb(hex: string): [number, number, number] {
 }
 
 export function heatColor(value: number, s: { min: number; max: number; from: string; to: string }): string {
-	if (!Number.isFinite(value)) value = s.min;
+	if (!Number.isFinite(value)) {
+		value = s.min;
+	}
+
 	const t = s.max > s.min ? Math.max(0, Math.min(1, (value - s.min) / (s.max - s.min))) : 0.5;
 	const [r0, g0, b0] = hexRgb(s.from);
 	const [r1, g1, b1] = hexRgb(s.to);
@@ -44,6 +47,8 @@ export function deskValue(d: Desk, f: FilterKey): number {
 }
 
 export function deskColor(d: Desk, f: FilterKey): string {
-	if (f === 'occupation') return d.occupied ? 'var(--chart-4)' : 'var(--chart-2)';
+	if (f === 'occupation') {
+		return d.occupied ? 'var(--chart-4)' : 'var(--chart-2)';
+	}
 	return heatColor(deskValue(d, f), scales[f]);
 }

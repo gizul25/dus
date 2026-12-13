@@ -31,11 +31,12 @@
 </script>
 
 <Card.Root class="w-64 shadow-xl">
-	<Card.Header class="pb-1">
+	<Card.Header class="cursor-move pb-1" data-drag-handle>
 		<div class="flex items-start justify-between gap-2">
 			<Card.Title class="text-sm">{desk.name}</Card.Title>
 			<button
 				type="button"
+				data-no-drag
 				class="-mr-1 -mt-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
 				onclick={onClose}
 				aria-label="Close"

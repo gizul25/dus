@@ -3,7 +3,7 @@
 	import { MIN_DESK_SIZE } from '../constants';
 	import { deskColor, deskValue, scales } from '../heatmap';
 	import { getViewportCtx } from '../store/viewportContext';
-	import DeskPopup from '../chrome/DeskPopup.svelte';
+	import { viewStore } from '../store/view.svelte';
 
 	interface Props {
 		floor: Floor;
@@ -13,11 +13,9 @@
 		selectedDeskId: string | null;
 		onDeskClick: (id: string) => void;
 		onDeskUpdate: (id: string, patch: Partial<Desk>) => void;
-		onDeskRemove: (id: string) => void;
-		onClose: () => void;
 	}
 
-	let { floor, filter, mode, tool, selectedDeskId, onDeskClick, onDeskUpdate, onDeskRemove, onClose }: Props = $props();
+	let { floor, filter, mode, tool, selectedDeskId, onDeskClick, onDeskUpdate }: Props = $props();
 
 	const vp = getViewportCtx();
 
@@ -41,13 +39,23 @@
 		origPy: number;
 		origPw: number;
 		origPh: number;
+		rotation: number;
 	} | null>(null);
 	let resizeState = $state<{ px: number; py: number; pw: number; ph: number } | null>(null);
 
 	let suppressClick = false;
 
+	$effect(() => {
+		viewStore.deskInteracting = !!(drag || resize);
+		return () => {
+			viewStore.deskInteracting = false;
+		};
+	});
+
 	function deskDown(e: PointerEvent, desk: Desk) {
-		if (mode !== 'edit' || tool !== 'select' || !vp) return;
+		if (mode !== 'edit' || tool !== 'select' || !vp) {
+			return;
+		}
 		e.stopPropagation();
 		e.preventDefault();
 		const p = vp.toStage(e);
@@ -57,11 +65,15 @@
 	}
 
 	function onDragMove(e: PointerEvent) {
-		if (!drag || !vp) return;
+		if (!drag || !vp) {
+			return;
+		}
 		const p = vp.toStage(e);
 		const dx = p.x - drag.startX;
 		const dy = p.y - drag.startY;
-		if (Math.abs(dx) > 1 || Math.abs(dy) > 1) drag.moved = true;
+		if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+			drag.moved = true;
+		}
 		dragPos = { px: Math.round(drag.origPx + dx), py: Math.round(drag.origPy + dy) };
 	}
 
@@ -77,7 +89,9 @@
 	}
 
 	function startEdgeResize(e: PointerEvent, desk: Desk, edge: Edge) {
-		if (!vp) return;
+		if (!vp) {
+			return;
+		}
 		e.stopPropagation();
 		e.preventDefault();
 		const p = vp.toStage(e);
@@ -89,33 +103,68 @@
 			origPx: desk.px,
 			origPy: desk.py,
 			origPw: desk.pw,
-			origPh: desk.ph
+			origPh: desk.ph,
+			rotation: desk.rotation
 		};
 		window.addEventListener('pointermove', onResizeMove);
 		window.addEventListener('pointerup', onResizeUp, { once: true });
 	}
 
 	function onResizeMove(e: PointerEvent) {
-		if (!resize || !vp) return;
-		const p = vp.toStage(e);
-		const dx = p.x - resize.startX;
-		const dy = p.y - resize.startY;
-		let px = resize.origPx, py = resize.origPy;
-		let pw = resize.origPw, ph = resize.origPh;
-		if (resize.edge === 'w') {
-			px = Math.round(resize.origPx + dx);
-			pw = Math.round(resize.origPw - dx);
-			if (pw < MIN_DESK_SIZE) { pw = MIN_DESK_SIZE; px = resize.origPx + resize.origPw - MIN_DESK_SIZE; }
-		} else if (resize.edge === 'e') {
-			pw = Math.round(Math.max(MIN_DESK_SIZE, resize.origPw + dx));
-		} else if (resize.edge === 'n') {
-			py = Math.round(resize.origPy + dy);
-			ph = Math.round(resize.origPh - dy);
-			if (ph < MIN_DESK_SIZE) { ph = MIN_DESK_SIZE; py = resize.origPy + resize.origPh - MIN_DESK_SIZE; }
-		} else if (resize.edge === 's') {
-			ph = Math.round(Math.max(MIN_DESK_SIZE, resize.origPh + dy));
+		if (!resize || !vp) {
+			return;
 		}
-		resizeState = { px, py, pw, ph };
+		const p = vp.toStage(e);
+
+		const θ = (resize.rotation * Math.PI) / 180;
+		const cos = Math.cos(θ);
+		const sin = Math.sin(θ);
+
+		const oldCx = resize.origPx + resize.origPw / 2;
+		const oldCy = resize.origPy + resize.origPh / 2;
+
+		const rx = p.x - oldCx;
+		const ry = p.y - oldCy;
+		const localX = rx * cos + ry * sin;
+		const localY = -rx * sin + ry * cos;
+
+		let newPw = resize.origPw;
+		let newPh = resize.origPh;
+		let newCx = oldCx;
+		let newCy = oldCy;
+
+		if (resize.edge === 'e') {
+			newPw = Math.max(MIN_DESK_SIZE, localX * 2);
+			const wx = oldCx - (resize.origPw / 2) * cos;
+			const wy = oldCy - (resize.origPw / 2) * sin;
+			newCx = wx + (newPw / 2) * cos;
+			newCy = wy + (newPw / 2) * sin;
+		} else if (resize.edge === 'w') {
+			newPw = Math.max(MIN_DESK_SIZE, -localX * 2);
+			const ex = oldCx + (resize.origPw / 2) * cos;
+			const ey = oldCy + (resize.origPw / 2) * sin;
+			newCx = ex - (newPw / 2) * cos;
+			newCy = ey - (newPw / 2) * sin;
+		} else if (resize.edge === 'n') {
+			newPh = Math.max(MIN_DESK_SIZE, -localY * 2);
+			const bx = oldCx - (resize.origPh / 2) * sin;
+			const by = oldCy + (resize.origPh / 2) * cos;
+			newCx = bx + (newPh / 2) * sin;
+			newCy = by - (newPh / 2) * cos;
+		} else if (resize.edge === 's') {
+			newPh = Math.max(MIN_DESK_SIZE, localY * 2);
+			const tx = oldCx + (resize.origPh / 2) * sin;
+			const ty = oldCy - (resize.origPh / 2) * cos;
+			newCx = tx - (newPh / 2) * sin;
+			newCy = ty + (newPh / 2) * cos;
+		}
+
+		resizeState = {
+			px: Math.round(newCx - newPw / 2),
+			py: Math.round(newCy - newPh / 2),
+			pw: Math.round(newPw),
+			ph: Math.round(newPh)
+		};
 	}
 
 	function onResizeUp() {
@@ -129,8 +178,12 @@
 
 	function deskClick(e: MouseEvent, desk: Desk) {
 		e.stopPropagation();
-		if (suppressClick) return;
-		if (mode === 'mini') return;
+		if (suppressClick) {
+			return;
+		}
+		if (mode === 'mini') {
+			return;
+		}
 		onDeskClick(desk.id);
 	}
 
@@ -146,13 +199,40 @@
 		);
 	});
 
-	const showPopup = (desk: Desk) =>
-		desk.id === selectedDeskId && mode !== 'mini' && !drag && !resize;
+	function cursorFor(rotation: number, axis: 'x' | 'y'): string {
+		const angle = axis === 'x' ? rotation : rotation + 90;
+		const a = ((angle % 180) + 180) % 180;
+		if (a < 22.5 || a >= 157.5) {
+			return 'ew-resize';
+		}
+		if (a < 67.5) {
+			return 'nwse-resize';
+		}
+		if (a < 112.5) {
+			return 'ns-resize';
+		}
+		return 'nesw-resize';
+	}
 
-	const popupAbove = (desk: Desk) => {
-		const vb = vp ? vp.visibleBounds() : { minY: 0, maxY: 1000 };
-		return dispPy(desk) + dispPh(desk) / 2 > (vb.minY + vb.maxY) / 2;
-	};
+	function handlePos(desk: Desk, edge: Edge): { x: number; y: number } {
+		const w = dispPw(desk);
+		const h = dispPh(desk);
+		const θ = (desk.rotation * Math.PI) / 180;
+		const cos = Math.cos(θ);
+		const sin = Math.sin(θ);
+		const cx = w / 2;
+		const cy = h / 2;
+		if (edge === 'e') {
+			return { x: cx + (w / 2) * cos, y: cy + (w / 2) * sin };
+		}
+		if (edge === 'w') {
+			return { x: cx - (w / 2) * cos, y: cy - (w / 2) * sin };
+		}
+		if (edge === 'n') {
+			return { x: cx + (h / 2) * sin, y: cy - (h / 2) * cos };
+		}
+		return { x: cx - (h / 2) * sin, y: cy + (h / 2) * cos };
+	}
 
 	$effect(() => {
 		return () => {
@@ -169,7 +249,7 @@
 	{@const y = dispPy(desk)}
 	{@const w = dispPw(desk)}
 	{@const h = dispPh(desk)}
-	{@const above = popupAbove(desk)}
+	{@const showHandles = mode === 'edit' && tool === 'select' && desk.id === selectedDeskId && !resize}
 	<div
 		class="pointer-events-none absolute"
 		style="left:{x}px;top:{y}px;width:{w}px;height:{h}px;"
@@ -202,28 +282,18 @@
 			</div>
 		{/if}
 
-		{#if mode === 'edit' && tool === 'select' && desk.id === selectedDeskId && desk.rotation === 0 && !resize}
-			<div class="pointer-events-auto absolute left-0 right-0 top-0 h-2 -translate-y-1/2 cursor-ns-resize bg-primary/60" data-interactive role="presentation" onpointerdown={(e) => startEdgeResize(e, desk, 'n')}></div>
-			<div class="pointer-events-auto absolute left-0 right-0 bottom-0 h-2 translate-y-1/2 cursor-ns-resize bg-primary/60" data-interactive role="presentation" onpointerdown={(e) => startEdgeResize(e, desk, 's')}></div>
-			<div class="pointer-events-auto absolute top-0 bottom-0 left-0 w-2 -translate-x-1/2 cursor-ew-resize bg-primary/60" data-interactive role="presentation" onpointerdown={(e) => startEdgeResize(e, desk, 'w')}></div>
-			<div class="pointer-events-auto absolute top-0 bottom-0 right-0 w-2 translate-x-1/2 cursor-ew-resize bg-primary/60" data-interactive role="presentation" onpointerdown={(e) => startEdgeResize(e, desk, 'e')}></div>
-		{/if}
-
-		{#if showPopup(desk)}
-			<div
-				data-interactive
-				class="pointer-events-auto absolute left-1/2 z-30 -translate-x-1/2 {above ? 'bottom-full mb-2' : 'top-full mt-2'}"
-				onclick={(e) => e.stopPropagation()}
-				role="presentation"
-			>
-				<DeskPopup
-					{desk}
-					editable={mode === 'edit'}
-					onRotate={(deg) => onDeskUpdate(desk.id, { rotation: deg })}
-					onDelete={() => onDeskRemove(desk.id)}
-					onClose={onClose}
-				/>
-			</div>
+		{#if showHandles}
+			{#each ['n', 'e', 's', 'w'] as const as edge (edge)}
+				{@const pos = handlePos(desk, edge)}
+				{@const cur = cursorFor(desk.rotation, edge === 'e' || edge === 'w' ? 'x' : 'y')}
+				<div
+					role="presentation"
+					data-interactive
+					class="pointer-events-auto absolute h-3 w-3 rounded-full border border-background bg-primary shadow"
+					style="left:{pos.x}px;top:{pos.y}px;transform:translate(-50%,-50%);cursor:{cur};"
+					onpointerdown={(e) => startEdgeResize(e, desk, edge)}
+				></div>
+			{/each}
 		{/if}
 	</div>
 {/each}

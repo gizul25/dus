@@ -11,7 +11,9 @@
 	const focusBounds = $derived(computeContentBounds(mapStore.currentFloor));
 
 	function onKey(e: KeyboardEvent) {
-		if (e.key === 'Escape') viewStore.clear();
+		if (e.key === 'Escape') {
+			viewStore.clear();
+		}
 	}
 
 	onMount(() => {

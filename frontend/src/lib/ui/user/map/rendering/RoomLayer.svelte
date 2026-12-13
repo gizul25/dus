@@ -1,7 +1,7 @@
 <script lang="ts">
-	import type { Floor } from '../types';
+	import type { Floor, Room } from '../types';
 	import { CELL_SIZE, STAGE_SIZE_PX } from '../constants';
-	import { roomPath, roomCentroid } from '../roomPath';
+	import { roomPath } from '../roomPath';
 	import { intersects } from '../contentBounds';
 	import { getViewportCtx } from '../store/viewportContext';
 
@@ -16,6 +16,7 @@
 	const vp = getViewportCtx();
 
 	const VIEWBOX_CELLS = STAGE_SIZE_PX / CELL_SIZE;
+
 	const pathCache = new Map<string, string>();
 	const bboxCache = new Map<string, { minX: number; minY: number; maxX: number; maxY: number }>();
 
@@ -45,6 +46,19 @@
 		return b;
 	}
 
+	function roomTopLeft(room: Room): { gx: number; gy: number } {
+		let bestY = Infinity;
+		let bestX = Infinity;
+		for (const c of room.cells) {
+			const [x, y] = c.split(',').map(Number);
+			if (y < bestY || (y === bestY && x < bestX)) {
+				bestY = y;
+				bestX = x;
+			}
+		}
+		return { gx: bestX, gy: bestY };
+	}
+
 	const visible = $derived.by(() => {
 		const vb = vp ? vp.visibleBounds() : { minX: -Infinity, minY: -Infinity, maxX: Infinity, maxY: Infinity };
 		return floor.rooms.filter((r) => {
@@ -72,19 +86,19 @@
 			fill-rule="evenodd"
 			fill={room.id === selectedRoomId ? selectedFill() : (room.color ?? defaultFill())}
 			stroke="var(--foreground)"
-			stroke-width="0.12"
-			stroke-opacity="0.8"
+			stroke-width="2"
 			vector-effect="non-scaling-stroke"
+			stroke-linejoin="round"
 		/>
 	{/each}
 </svg>
 
 {#if mode !== 'mini'}
 	{#each visible as room (room.id)}
-		{@const c = roomCentroid(room)}
+		{@const tl = roomTopLeft(room)}
 		<div
-			class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider text-foreground/70"
-			style="left:{c.cx * CELL_SIZE}px;top:{c.cy * CELL_SIZE}px;"
+			class="pointer-events-none absolute whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider text-foreground/80"
+			style="left:{tl.gx * CELL_SIZE + 6}px;top:{tl.gy * CELL_SIZE + 4}px;"
 		>{room.name}</div>
 	{/each}
 {/if}

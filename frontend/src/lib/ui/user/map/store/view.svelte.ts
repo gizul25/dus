@@ -7,6 +7,7 @@ class ViewStore {
 	selectedRoomId = $state<string | null>(null);
 	cellPopup = $state<CellPos | null>(null);
 	floorPopupOpen = $state(false);
+	deskInteracting = $state(false);
 
 	selectDesk(id: string): void {
 		this.selectedDeskId = this.selectedDeskId === id ? null : id;

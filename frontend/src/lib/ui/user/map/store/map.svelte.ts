@@ -1,5 +1,5 @@
-import type { Floor, Desk, Room } from '../types';
-import { CELL_SIZE, STAGE_SIZE_PX } from '../constants';
+import type { Floor, Desk } from '../types';
+import { CELL_SIZE } from '../constants';
 import { createMockFloors } from '../data';
 import { viewStore } from './view.svelte';
 
@@ -26,7 +26,9 @@ class MapStore {
 	}
 
 	setFloor(id: string): void {
-		if (this.currentFloorId === id) return;
+		if (this.currentFloorId === id) {
+			return;
+		}
 		this.currentFloorId = id;
 		viewStore.clear();
 		viewStore.closeFloorPopup();
@@ -34,7 +36,9 @@ class MapStore {
 
 	stepFloor(delta: number): void {
 		const list = this.visibleFloors;
-		if (list.length < 2) return;
+		if (list.length < 2) {
+			return;
+		}
 		const next = (this.floorIndex + delta + list.length) % list.length;
 		this.setFloor(list[next].id);
 	}
@@ -49,7 +53,9 @@ class MapStore {
 	}
 
 	undo(): void {
-		if (this.history.length === 0) return;
+		if (this.history.length === 0) {
+			return;
+		}
 		this.future.push(clone(this.floors));
 		this.floors = this.history.pop()!;
 		viewStore.clear();
@@ -57,7 +63,9 @@ class MapStore {
 	}
 
 	redo(): void {
-		if (this.future.length === 0) return;
+		if (this.future.length === 0) {
+			return;
+		}
 		this.history.push(clone(this.floors));
 		this.floors = this.future.pop()!;
 		viewStore.clear();
@@ -78,7 +86,9 @@ class MapStore {
 	}
 
 	renameFloor(id: string, name: string): void {
-		if (!name.trim()) return;
+		if (!name.trim()) {
+			return;
+		}
 		this.record();
 		this.floors = this.floors.map((f) => (f.id === id ? { ...f, name: name.trim() } : f));
 	}
@@ -92,18 +102,22 @@ class MapStore {
 	}
 
 	removeFloor(id: string): void {
-		if (this.floors.length <= 1) return;
+		if (this.floors.length <= 1) {
+			return;
+		}
 		this.record();
 		const was = this.currentFloorId === id;
 		this.floors = this.floors.filter((f) => f.id !== id);
-		if (was && this.floors[0]) this.currentFloorId = this.floors[0].id;
+		if (was && this.floors[0]) {
+			this.currentFloorId = this.floors[0].id;
+		}
 		viewStore.clear();
 		viewStore.closeFloorPopup();
 	}
 
 	addDesk(): void {
 		const pw = 4 * CELL_SIZE;
-		const ph = 4 * CELL_SIZE;
+		const ph = 2 * CELL_SIZE;
 		const px = Math.round(this.viewportCenter.px - pw / 2);
 		const py = Math.round(this.viewportCenter.py - ph / 2);
 		this.insertDesk(px, py);
@@ -123,7 +137,7 @@ class MapStore {
 			px,
 			py,
 			pw: 4 * CELL_SIZE,
-			ph: 4 * CELL_SIZE,
+			ph: 2 * CELL_SIZE,
 			rotation: 0,
 			occupied: false,
 			temperature: 21,
@@ -149,7 +163,9 @@ class MapStore {
 	removeDesk(id: string): void {
 		this.record();
 		this.updateFloor((f) => ({ ...f, desks: f.desks.filter((d) => d.id !== id) }));
-		if (viewStore.selectedDeskId === id) viewStore.selectedDeskId = null;
+		if (viewStore.selectedDeskId === id) {
+			viewStore.selectedDeskId = null;
+		}
 	}
 
 	addRoomAt(gx: number, gy: number): void {
@@ -183,13 +199,20 @@ class MapStore {
 	removeRoom(id: string): void {
 		this.record();
 		this.updateFloor((f) => ({ ...f, rooms: f.rooms.filter((r) => r.id !== id) }));
-		if (viewStore.selectedRoomId === id) viewStore.selectedRoomId = null;
+		if (viewStore.selectedRoomId === id) {
+			viewStore.selectedRoomId = null;
+		}
 	}
 
 	paintCells(cells: string[]): void {
-		if (cells.length === 0) return;
+		if (cells.length === 0) {
+			return;
+		}
+
 		const floor = this.currentFloor;
-		if (!floor) return;
+		if (!floor) {
+			return;
+		}
 		this.record();
 
 		const startRoom = floor.rooms.find((r) => r.cells.includes(cells[0]));
@@ -201,7 +224,9 @@ class MapStore {
 			this.updateFloor((f) => ({
 				...f,
 				rooms: f.rooms.map((r) => {
-					if (r.id === rid) return { ...r, cells: [...new Set([...r.cells, ...cells])] };
+					if (r.id === rid) {
+						return { ...r, cells: [...new Set([...r.cells, ...cells])] };
+					}
 					return { ...r, cells: r.cells.filter((c) => !cells.includes(c)) };
 				})
 			}));
@@ -221,7 +246,10 @@ class MapStore {
 	}
 
 	eraseCells(cells: string[]): void {
-		if (cells.length === 0) return;
+		if (cells.length === 0) {
+			return;
+		}
+
 		this.record();
 		this.updateFloor((f) => ({
 			...f,
@@ -229,8 +257,7 @@ class MapStore {
 				.map((r) => ({ ...r, cells: r.cells.filter((c) => !cells.includes(c)) }))
 				.filter((r) => r.cells.length > 0)
 		}));
-		if (
-			viewStore.selectedRoomId &&
+		if (viewStore.selectedRoomId &&
 			!this.currentFloor?.rooms.some((r) => r.id === viewStore.selectedRoomId)
 		) {
 			viewStore.selectedRoomId = null;

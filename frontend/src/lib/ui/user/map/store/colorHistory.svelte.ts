@@ -7,9 +7,13 @@ export function useColorHistory() {
 			return recent;
 		},
 		push(color: string | undefined) {
-			if (!color) return;
+			if (!color) {
+				return;
+			}
 			const c = color.trim().toLowerCase();
-			if (!c) return;
+			if (!c) {
+				return;
+			}
 			recent = [c, ...recent.filter((x) => x !== c)].slice(0, MAX);
 		}
 	};

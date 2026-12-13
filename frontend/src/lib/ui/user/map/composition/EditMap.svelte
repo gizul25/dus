@@ -16,25 +16,39 @@
 
 	function onKey(e: KeyboardEvent) {
 		const t = e.target as HTMLElement;
-		if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+		if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
+			return;
+		}
 
 		const mod = e.ctrlKey || e.metaKey;
 		if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
 			e.preventDefault();
 			mapStore.undo();
-		} else if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
+			return;
+		} 
+		if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
 			e.preventDefault();
 			mapStore.redo();
-		} else if (e.key === 'Escape') {
-			if (viewStore.floorPopupOpen) viewStore.closeFloorPopup();
-			else viewStore.clear();
-		} else if (e.key === 'Delete' || e.key === 'Backspace') {
+			return;
+		} 
+		if (e.key === 'Escape') {
+			if (viewStore.floorPopupOpen) {
+				viewStore.closeFloorPopup();
+			} else {
+				viewStore.clear();
+			}
+			return;
+		} 
+		if (e.key === 'Delete' || e.key === 'Backspace') {
 			if (viewStore.selectedDeskId) {
 				e.preventDefault();
 				mapStore.removeDesk(viewStore.selectedDeskId);
-			} else if (viewStore.selectedRoomId) {
+				return;
+			} 
+			if (viewStore.selectedRoomId) {
 				e.preventDefault();
 				mapStore.removeRoom(viewStore.selectedRoomId);
+				return;
 			}
 		}
 	}

@@ -2,8 +2,10 @@ import type { Floor, Bounds } from './types';
 import { CELL_SIZE, STAGE_MIN_PX, STAGE_MAX_PX } from './constants';
 
 export function computeContentBounds(floor: Floor | null): Bounds {
-	if (!floor) return { minX: STAGE_MIN_PX, minY: STAGE_MIN_PX, maxX: STAGE_MAX_PX, maxY: STAGE_MAX_PX };
-
+	if (!floor) {
+		return { minX: STAGE_MIN_PX, minY: STAGE_MIN_PX, maxX: STAGE_MAX_PX, maxY: STAGE_MAX_PX };
+	}
+	
 	let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
 
 	for (const r of floor.rooms) {
@@ -22,7 +24,9 @@ export function computeContentBounds(floor: Floor | null): Bounds {
 		maxY = Math.max(maxY, d.py + d.ph);
 	}
 
-	if (!Number.isFinite(minX)) return { minX: 0, minY: 0, maxX: 48 * CELL_SIZE, maxY: 30 * CELL_SIZE };
+	if (!Number.isFinite(minX)) {
+		return { minX: 0, minY: 0, maxX: 48 * CELL_SIZE, maxY: 30 * CELL_SIZE };
+	}
 
 	const pad = 2 * CELL_SIZE;
 	return { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad };

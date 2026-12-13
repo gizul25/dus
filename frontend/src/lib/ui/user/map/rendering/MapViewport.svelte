@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { CELL_SIZE, ZOOM_MIN, ZOOM_MAX } from '../constants';
-	import { setViewportCtx, getViewportCtx } from '../store/viewportContext';
+	import { setViewportCtx } from '../store/viewportContext';
 	import type { Bounds } from '../types';
 	import ViewControls from '../chrome/ViewControls.svelte';
 
@@ -43,7 +43,9 @@
 	}
 
 	function applyFocus() {
-		if (!vw || !vh) return;
+		if (!vw || !vh) {
+			return;
+		}
 		if (focusBounds) {
 			const w = focusBounds.maxX - focusBounds.minX;
 			const h = focusBounds.maxY - focusBounds.minY;
@@ -62,10 +64,12 @@
 	}
 
 	function updateSize() {
-		if (!el) return;
+		if (!el) {
+			return;
+		}
 		vw = el.clientWidth;
 		vh = el.clientHeight;
-		if (!initialized) {
+		if (!initialized && vw > 0 && vh > 0) {
 			applyFocus();
 			initialized = true;
 		}
@@ -74,14 +78,25 @@
 	onMount(() => {
 		updateSize();
 		const ro = new ResizeObserver(updateSize);
-		if (el) ro.observe(el);
+		if (el) {
+			ro.observe(el);
+		}
 		return () => ro.disconnect();
 	});
 
 	$effect(() => {
+		const w = vw;
+		const h = vh;
+		if (!initialized && w > 0 && h > 0) {
+			applyFocus();
+			initialized = true;
+			return;
+		}
 		if (autoFit && initialized && focusBounds) {
 			const key = `${focusBounds.minX},${focusBounds.minY},${focusBounds.maxX},${focusBounds.maxY}`;
-			if (key !== lastFocusKey) applyFocus();
+			if (key !== lastFocusKey) {
+				applyFocus();
+			}
 		}
 	});
 
@@ -92,8 +107,12 @@
 	});
 
 	function onPointerDown(e: PointerEvent) {
-		if (e.button !== 0) return;
-		if ((e.target as HTMLElement).closest('[data-interactive]')) return;
+		if (e.button !== 0)  {
+			return;
+		}
+		if ((e.target as HTMLElement).closest('[data-interactive]')) {
+			return;
+		}
 		panning = true;
 		startX = e.clientX;
 		startY = e.clientY;
@@ -103,7 +122,9 @@
 	}
 
 	function onPointerMove(e: PointerEvent) {
-		if (!panning) return;
+		if (!panning) {
+			return;
+		}
 		panX = startPanX + (e.clientX - startX);
 		panY = startPanY + (e.clientY - startY);
 	}
@@ -114,7 +135,9 @@
 
 	function zoomAt(factor: number, mx: number, my: number) {
 		const ns = clampScale(scale * factor);
-		if (ns === scale) return;
+		if (ns === scale) {
+			return;
+		}
 		const sx = (mx - panX) / scale;
 		const sy = (my - panY) / scale;
 		scale = ns;
@@ -123,14 +146,18 @@
 	}
 
 	function onWheel(e: WheelEvent) {
-		if (!el) return;
+		if (!el) {
+			return;
+		}
 		e.preventDefault();
 		const rect = el.getBoundingClientRect();
 		zoomAt(e.deltaY < 0 ? 1.1 : 1 / 1.1, e.clientX - rect.left, e.clientY - rect.top);
 	}
 
 	const toStage = (e: PointerEvent | MouseEvent) => {
-		if (!el) return { x: 0, y: 0 };
+		if (!el) {
+			return { x: 0, y: 0 };
+		}
 		const rect = el.getBoundingClientRect();
 		return {
 			x: (e.clientX - rect.left - panX) / scale,
