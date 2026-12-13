@@ -99,9 +99,11 @@ export async function checkOutDesk(deskId: string): Promise<DeskSession> {
     return desk;
 }
 
-export async function updateStatus(sessionId: string, req: object): Promise<DeskSession> {
+export async function updateStatus(sessionId: string, status: string): Promise<DeskSession> {
     const res = await fetch(`/api/desk-sessions/${sessionId}/status`, {
-        method: 'POST'
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ "status": status }),
     });
     const json = await res.json();
     const desk = deserializeDeskSession(json);

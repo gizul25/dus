@@ -93,9 +93,11 @@ class DeskSessionAPI:
             logger.error(f"Read timeout on URL: {e.request.url}")
             raise
 
-    async def update_status(self, session_id: str, req: dict) -> dict:
+    async def update_status(self, session_id: str, status: str) -> dict:
         try:
-            res = await self._client.post(f"{self._base_url}/{session_id}/status")
+            res = await self._client.patch(
+                f"{self._base_url}/{session_id}/status", json={"status": status}
+            )
             if res.status_code != 200:
                 raise InvalidAPIResponseException(res, 200)
             return res.json()

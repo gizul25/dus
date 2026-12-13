@@ -1,18 +1,19 @@
 <script lang="ts">
 	import * as Select from '#lib/components/ui/select/index.js';
 
+	let { value = $bindable() } = $props();
+
 	const statuses = [
 		{ value: 'online', label: 'Online' },
-		{ value: 'do-not-disturb', label: 'Do not disturb' },
+		{ value: 'do not disturb', label: 'Do not disturb' },
 		{ value: 'away', label: 'Away' }
 	];
-
-	let value = $state('Online');
 </script>
 
 <Select.Root type="single" bind:value>
 	<Select.Trigger class="w-fit">
-		<Select.Value />
+		<!-- TODO: it doesn't seem to pick up label until it is interacted with -->
+		<Select.Value/>
 	</Select.Trigger>
 	<Select.Content>
 		{#each statuses as status (status.value)}

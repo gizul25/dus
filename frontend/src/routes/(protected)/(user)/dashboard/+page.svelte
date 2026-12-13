@@ -21,11 +21,11 @@
 
 		ws = new WebSocket('ws://localhost:8080/ws');
 		ws.onmessage = function (event) {
-			console.log('onmessage', event)
-			const msg = JSON.parse(event.data)
-			if (msg.ty === "desk_height_changed") {
-				const deskHeightMm = msg.new_desk_height_mm
-				currentHeight = deskHeightMm / 10
+			console.log('onmessage', event);
+			const msg = JSON.parse(event.data);
+			if (msg.ty === 'desk_height_changed') {
+				const deskHeightMm = msg.new_desk_height_mm;
+				currentHeight = deskHeightMm / 10;
 			}
 		};
 	});
@@ -55,12 +55,18 @@
 	function sendMessage(text: string) {
 		ws!.send(text);
 	}
+
+	function onNewDeskSession(newDeskSession: DeskSession) {
+		deskSession = newDeskSession;
+	}
 </script>
 
 <div
 	class="grid h-full grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-[1.5fr_1.5fr_2fr] lg:grid-rows-[auto_1fr]"
 >
-	<div><MySessionCard {isCheckedIn} {desk} {deskSession} {requestCheckOut} /></div>
+	<div>
+		<MySessionCard {isCheckedIn} {desk} {deskSession} {requestCheckOut} {onNewDeskSession} />
+	</div>
 	<div><HealthTimerCard {isCheckedIn} /></div>
 	<div class="md:col-span-2 lg:col-span-1 lg:row-span-2">
 		<HeightControlCard {isCheckedIn} {desk} {currentHeight} />
