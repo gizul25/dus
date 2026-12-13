@@ -217,14 +217,13 @@ async def update_desk(id: str, request: Request, desk: DeskUpdate = Body(...)):
 
     # Multiple consecutive DB queries and writes, might have rare race conditions
     old_desk = await col.find_one({"_id": id})
-    update_result = await col.update_one({"_id": id}, {"$set": desk})
-
-    if update_result.modified_count == 0:
+    if old_desk is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=f"Desk with ID {id} not found"
         )
+    await col.update_one({"_id": id}, {"$set": desk})
 
-    existing_desk = col.find_one({"_id": id})
+    existing_desk = await col.find_one({"_id": id})
     if existing_desk is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=f"Desk with ID {id} not found"
