@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { mapStore } from './store.svelte';
+	import { mapStore } from '../store/map.svelte';
 </script>
 
 <div class="flex flex-col gap-1 rounded-md border border-border bg-card p-1 text-xs">

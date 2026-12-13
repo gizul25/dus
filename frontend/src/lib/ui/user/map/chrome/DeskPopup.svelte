@@ -1,17 +1,18 @@
 <script lang="ts">
 	import * as Card from '#lib/components/ui/card';
 	import { Button } from '#lib/components/ui/button';
-	import type { Desk } from './types';
-	import { ROTATION_STEP } from './types';
+	import type { Desk } from '../types';
+	import { ROTATION_STEP } from '../constants';
 
 	interface Props {
 		desk: Desk;
 		editable: boolean;
-		onClose: () => void;
 		onRotate: (deg: number) => void;
 		onDelete: () => void;
+		onClose: () => void;
 	}
-	let { desk, editable, onClose, onRotate, onDelete }: Props = $props();
+
+	let { desk, editable, onRotate, onDelete, onClose }: Props = $props();
 
 	const rows = $derived([
 		{ label: 'Status', value: desk.occupied ? 'Occupied' : 'Free', accent: desk.occupied ? 'text-destructive' : 'text-emerald-600 dark:text-emerald-400' },

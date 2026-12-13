@@ -1,5 +1,5 @@
 <script lang="ts">
-	import MapView from '#lib/ui/user/map/MapView.svelte';
+	import MapView from '#lib/ui/user/map/composition/MapView.svelte';
 </script>
 
 <main>
