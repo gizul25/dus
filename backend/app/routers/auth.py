@@ -30,7 +30,6 @@ def create_token(user_id: str, expiry_time: timedelta, mode: str = "user"):
 
 @router.post("/login")
 def login(credentials: LoginRequest, request: Request, response: Response):
-
     db = request.app.db
 
     user = db["users"].find_one({"email": credentials.email})
