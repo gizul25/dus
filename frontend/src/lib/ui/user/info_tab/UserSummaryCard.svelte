@@ -46,9 +46,9 @@
 			return 'not checked in';
 		}
 		if (sessionDurationMin > 0) {
-			return `at ${user.deskId} · ${fmtDuration(sessionDurationMin)}`;
+			return `at ${user.deskName} · ${fmtDuration(sessionDurationMin)}`;
 		}
-		return `at ${user.deskId}`;
+		return `at ${user.deskName}`;
 	});
 </script>
 
@@ -97,8 +97,8 @@
 			{@render statChip('Sitting time', fmtDuration(user.sittingMin), 'text-chart-1')}
 			{@render statChip(
 				'Current desk',
-				user.deskId ?? 'none',
-				user.deskId ? '' : 'text-muted-foreground'
+				user.deskName ?? 'none',
+				user.deskName ? '' : 'text-muted-foreground'
 			)}
 		</div>
 

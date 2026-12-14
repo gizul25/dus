@@ -26,7 +26,7 @@
 	const groups = $derived<ChartGroup[]>(
 		desks.map((d) => ({
 			id: d.id,
-			label: d.id,
+			label: d.name,
 			highlight: d.id === currentDeskId,
 			values: Object.fromEntries(metrics.map((m) => [m.key, d[m.key]]))
 		}))

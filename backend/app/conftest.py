@@ -25,15 +25,13 @@ async def app():
     async def lifespan(app: FastAPI):
         logger.info("lifespan starting")
 
-        app.mongo_client = pymongo.MongoClient(
-            os.environ.get(
-                "MONGODB_URL",
-                "mongodb://root:password@localhost:27017/?authSource=admin",
-            )
-        )
+        app.mongo_client = pymongo.MongoClient(os.environ.get("MONGODB_URL"))
+        app.mongo_async_client = pymongo.AsyncMongoClient(os.environ["MONGODB_URL"])
         db_name = "testdb"
         app.mongo_client.drop_database(db_name)
+        app.mongo_async_client.drop_database(db_name)
         app.db = app.mongo_client[db_name]
+        app.db_async = app.mongo_async_client[db_name]
         await kafka.kafka_producer_start(app)
 
         logger.info("lifespan ready")
@@ -46,7 +44,10 @@ async def app():
         await kafka.kafka_producer_stop(app)
         app.mongo_client.close()
         app.mongo_client = None
+        await app.mongo_async_client.close()
+        app.mongo_async_client = None
         app.db = None
+        app.db_async = None
 
         logger.info("lifespan closed")
 

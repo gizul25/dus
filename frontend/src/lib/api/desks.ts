@@ -89,3 +89,23 @@ export async function deleteDesk(id: string): Promise<void> {
         }
     );
 }
+
+export async function setDesiredDeskHeight(id: string, desiredDeskHeight: number): Promise<void> {
+    await fetch(
+        `/api/desks/${id}/desired_desk_height`,
+        {
+            method: 'PUT',
+            body: desiredDeskHeight.toString(),
+        }
+    );
+}
+
+export async function setDesiredDeskProfile(id: string, desiredDeskProfileId: number): Promise<void> {
+    await fetch(
+        `/api/desks/${id}/desired_desk_profile`,
+        {
+            method: 'PUT',
+            body: desiredDeskProfileId.toString(),
+        }
+    );
+}
