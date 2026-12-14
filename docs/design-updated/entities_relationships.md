@@ -350,8 +350,7 @@ On new environmental data:
 
 ### Data
 
-- ID
-- Desk ID
+- ID (matches desk ID)
 - Next realtime desk fetch timer ID
 - Next periodic desk fetch timer ID
 - Desk last fetched error time (time_s for last error from desk)
@@ -383,6 +382,8 @@ Same reasoning for events as for Pico environmental data.
 
 - ID
 - Desk ID
+// TODO: update diagrams to add property
+- Timestamp
 - Device name
 - Manufacturer
 - Status
