@@ -28,6 +28,12 @@ export type DeskSessionJson = {
     last_activity_at: string;
 };
 
+export type DeskStatus = {
+    desk_id: string;
+    name: string;
+    occupied: boolean;
+};
+
 function deserializeDeskSession(desk: DeskSessionJson): DeskSession {
     return {
         id: desk._id,
@@ -108,4 +114,10 @@ export async function updateStatus(sessionId: string, status: string): Promise<D
     const json = await res.json();
     const desk = deserializeDeskSession(json);
     return desk;
+}
+
+export async function getDeskStatuses(): Promise<DeskStatus[]> {
+    const res = await fetch("/api/desk-sessions/desks/statuses");
+    const json = await res.json() as DeskStatus[];
+    return json;
 }

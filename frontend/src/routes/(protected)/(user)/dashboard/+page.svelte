@@ -30,10 +30,13 @@
 		};
 	});
 
-	async function updateDeskSession() {
-		console.log('data', data);
-		const userId = data.user.id;
-		deskSession = await getUserSession(userId);
+	async function updateDeskSession(fetchDeskSession = true) {
+		if (fetchDeskSession) {
+			console.log('data', data);
+			const userId = data.user.id;
+			deskSession = await getUserSession(userId);
+		}
+
 		console.log('deskSession', deskSession);
 		isCheckedIn = deskSession !== null;
 		if (deskSession?.id == null) {
@@ -56,8 +59,9 @@
 		ws!.send(text);
 	}
 
-	function onNewDeskSession(newDeskSession: DeskSession) {
-		deskSession = newDeskSession;
+	async function onNewDeskSession(newDeskSession: DeskSession) {
+		console.log('onNewDeskSession', newDeskSession);
+		await updateDeskSession(newDeskSession);
 	}
 </script>
 

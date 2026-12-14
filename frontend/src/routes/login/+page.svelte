@@ -46,7 +46,7 @@
                 await goto('/admin/dashboard');
             }
             else 
-                await goto('/user');
+                await goto('/dashboard');
         }
 
         catch (error) {
