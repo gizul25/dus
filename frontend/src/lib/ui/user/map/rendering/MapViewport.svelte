@@ -3,7 +3,6 @@
 	import { CELL_SIZE, ZOOM_MIN, ZOOM_MAX } from '../constants';
 	import { setViewportCtx } from '../store/viewportContext';
 	import type { Bounds } from '../types';
-	import ViewControls from '../chrome/ViewControls.svelte';
 
 	interface Props {
 		minScale?: number;
@@ -216,6 +215,4 @@
 	>
 		{@render children()}
 	</div>
-
-	<ViewControls />
 </div>
