@@ -19,6 +19,7 @@ from .services import (
     infoboard,
     kafka,
     timer,
+    desk_issue
 )
 
 logging.basicConfig(
@@ -52,6 +53,7 @@ async def lifespan(app: FastAPI):
     await desk_data_ingestion.lifespan_start(app)
     await service_desk.lifespan_start(app)
     await desk_session.lifespan_start(app)
+    await desk_issue.lifespan_start(app)
 
     await kafka.kafka_consumer_init_all(app)
 
@@ -65,6 +67,7 @@ async def lifespan(app: FastAPI):
 
     await kafka.kafka_consumer_stop_all(app)
     await kafka.kafka_producer_stop(app)
+    await desk_issue.lifespan_stop(app)
     await timer.lifespan_stop(app)
     
     app.mongo_client.close()
@@ -91,7 +94,8 @@ def make_app(lifespan):
     app.include_router(service_desk.router)
     app.include_router(desk_profile.router)
     app.include_router(desk_data_ingestion.router)
-    
+     app.include_router(desk_issue.router)
+
     app.include_router(reminder)
 
     @app.get("/")
