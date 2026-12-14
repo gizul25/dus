@@ -35,7 +35,7 @@ class DeskDataIngestionIntegrationReal(DeskDataIngestionIntegration):
     async def get_desk_data(self, desk_rest_id: str):
         res = await self.app.http_client.get(f'{self.app.desk_rest_api_url}/{self.app.desk_rest_api_key}/desks/{desk_rest_id}')
         assert res.status_code == 200
-        logger.debug(f'realtime timer fetch: {res}')
+        logger.debug(f'get_desk_data fetch: {res}')
         return res.json()
 
 # Other services are not initialized here, do not call them
