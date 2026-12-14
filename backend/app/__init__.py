@@ -16,6 +16,7 @@ from .services import (
     desk_data_ingestion,
     desk_profile,
     desk_session,
+    health,
     infoboard,
     kafka,
     timer,
@@ -91,6 +92,7 @@ def make_app(lifespan):
     app.include_router(service_desk.router)
     app.include_router(desk_profile.router)
     app.include_router(desk_data_ingestion.router)
+    app.include_router(health.router)
     
     app.include_router(reminder)
 
