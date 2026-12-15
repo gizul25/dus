@@ -173,12 +173,23 @@ class Script:
         preferences = await self.health_reminder_api.list_health_preferences()
         pprint(preferences)
 
+    async def _health_start(self):
+        res = await self.health_reminder_api.create_health_reminder(
+            {
+                "session_id": "8a6165b6-5bcb-400f-b152-301c239d02b2",
+                "desk_id": "45cd216d-9eab-4e29-b354-4d5f6640016b",
+                "user_id": "admin-user",
+            }
+        )
+        pprint(res)
+
 
 async def run():
     script = Script()
     await script.init()
 
-    await script._health_preferences()
+    # await script._health_preferences()
+    await script._health_start()
 
 
 asyncio.run(run())

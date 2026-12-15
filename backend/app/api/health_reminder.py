@@ -63,3 +63,13 @@ class HealthReminderAPI:
         except ReadTimeout as e:
             logger.error(f"Read timeout on URL: {e.request.url}")
             raise
+
+    async def create_health_reminder(self, req: dict) -> dict:
+        try:
+            res = await self._client.post(f"{self._base_url}/reminders", json=req)
+            if res.status_code != 201:
+                raise InvalidAPIResponseException(res, 201)
+            return res.json()
+        except ReadTimeout as e:
+            logger.error(f"Read timeout on URL: {e.request.url}")
+            raise

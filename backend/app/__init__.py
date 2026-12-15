@@ -8,7 +8,7 @@ import pymongo
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import DeskProfileAPI
+from .api import DeskProfileAPI, DeskSessionAPI, TimerAPI, WebsocketAPI
 from .desk_reminder import reminder
 from .routers import auth, desk, telemetry, user
 from .routers.admin import users as admin_users
@@ -55,6 +55,9 @@ async def lifespan(app: FastAPI):
     app.http_client = httpx.AsyncClient(timeout=3)
 
     app.desk_profile_api = DeskProfileAPI(app.backend_hostname, app.http_client)
+    app.timer_api = TimerAPI(app.backend_hostname, app.http_client)
+    app.desk_session_api = DeskSessionAPI(app.backend_hostname, app.http_client)
+    app.websocket_api = WebsocketAPI(app.ws_hostname, app.http_client)
 
     await kafka.kafka_producer_start(app)
     await timer.lifespan_start(app)

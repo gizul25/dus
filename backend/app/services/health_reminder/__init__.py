@@ -1,8 +1,7 @@
-import datetime
 import json
 import logging
 import uuid
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from aiokafka import AIOKafkaConsumer
 from fastapi import (
@@ -27,9 +26,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/health-reminder", tags=["health_reminder"])
 
 
-DEFAULT_SIT_DURATION = 20
-DEFAULT_STAND_DURATION = 30
-DEFAULT_WARNING_DURATION = 10
+DEFAULT_SIT_DURATION_MIN = 20
+DEFAULT_STAND_DURATION_MIN = 30
+DEFAULT_WARNING_DURATION_S = 10
 
 
 class InvalidModeException(Exception):
@@ -44,14 +43,25 @@ class InvalidProfileModeException(Exception):
 
 class HealthReminderPreferencesNotFound(Exception):
     def __init__(self, user_id: str):
-        super().__init__(f"Health reminder preferences not found for user {user_id}")
+        super().__init__(f"Health reminder preferences not found for user ID {user_id}")
+
+
+class HealthReminderNotFound(Exception):
+    def __init__(self, reminder_id: str):
+        super().__init__(f"Health reminder not found for ID {reminder_id}")
+
+
+class HealthReminderTimerNotFound(Exception):
+    def __init__(self, timer_id: str):
+        super().__init__(f"Health reminder not found for timer ID {timer_id}")
 
 
 class HealthReminder(BaseModel):
     id: str = Field(alias="_id")
     desk_session_id: str
-    started_at: datetime.datetime
+    started_at: datetime
     time_elapsed_before_pause_ms: int = 0
+    is_active: bool = True
     is_paused: bool = False
     is_away_paused: bool = False
     is_user_paused: bool = False
@@ -63,13 +73,19 @@ class HealthReminder(BaseModel):
 class HealthReminderClient(BaseModel):
     id: str = Field(alias="_id")
     desk_session_id: str
-    started_at: datetime.datetime
-    ends_at: datetime.datetime
+    started_at: datetime
+    ends_at: datetime
     time_elapsed_before_pause_ms: int = 0
     is_paused: bool = False
     is_away_paused: bool = False
     is_user_paused: bool = False
     next_profile_name: str = ""
+
+
+class HealthReminderCreate(BaseModel):
+    session_id: str
+    user_id: str
+    desk_id: str
 
 
 class HealthReminderPreferences(BaseModel):
@@ -78,7 +94,7 @@ class HealthReminderPreferences(BaseModel):
     is_enabled: bool = True
     sit_duration: int = Field(gt=0)
     stand_duration: int = Field(gt=0)
-    warning_duration: int = Field(gt=0)
+    warning_duration_s: int = Field(gt=0)
     main_sitting_profile_id: str | None = None
     main_standing_profile_id: str | None = None
     middle_desk_height_threshold: float | None = None
@@ -88,7 +104,7 @@ class HealthReminderPreferences(BaseModel):
 class HealthReminderPreferencesUpdateService(BaseModel):
     sit_duration: int = Field(gt=0)
     stand_duration: int = Field(gt=0)
-    warning_duration: int = Field(gt=0)
+    warning_duration_s: int = Field(gt=0)
     main_sitting_profile_id: str | None = None
     main_standing_profile_id: str | None = None
     is_automatic: bool = False
@@ -97,7 +113,7 @@ class HealthReminderPreferencesUpdateService(BaseModel):
 class HealthReminderPreferencesUpdateClient(BaseModel):
     sit_duration: int = Field(gt=0)
     stand_duration: int = Field(gt=0)
-    warning_duration: int = Field(gt=0)
+    warning_duration_s: int = Field(gt=0)
     is_automatic: bool = False
 
 
@@ -157,9 +173,9 @@ async def get_user_health_reminder_preferences(
     default_preferences = HealthReminderPreferences(
         _id="0",  # will be filled in later
         user_id=user_id,
-        sit_duration=DEFAULT_SIT_DURATION,
-        stand_duration=DEFAULT_STAND_DURATION,
-        warning_duration=DEFAULT_WARNING_DURATION,
+        sit_duration=DEFAULT_SIT_DURATION_MIN,
+        stand_duration=DEFAULT_STAND_DURATION_MIN,
+        warning_duration_s=DEFAULT_WARNING_DURATION_S,
     )
     preferences = await db_get_user_health_preferences_or_default(
         request.app.db_async, user_id, default_preferences
@@ -255,6 +271,20 @@ async def get_reminder(
     return reminder
 
 
+@router.post(
+    "/reminders",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(get_current_admin)],
+)
+async def create_reminder(
+    request: Request,
+    create_data: HealthReminderCreate,
+):
+    await spawn_health_reminder(
+        request.app, create_data.session_id, create_data.user_id, create_data.desk_id
+    )
+
+
 @router.put("/reminders/{id}/user_pause", status_code=status.HTTP_204_NO_CONTENT)
 async def pause_reminder(
     id: str,
@@ -289,47 +319,50 @@ async def on_next_reminder_timer_triggered(app: FastAPI, reminder: HealthReminde
     preferences = await db_get_user_health_preferences(app.db_async, user_id)
 
     if preferences.is_automatic:
-        # If profiles are changed while timer is running, it might return invalid mode
         next_profile_id = reminder.next_desk_profile_id
-        next_profile_name = get_profile_name(app, next_profile_id)
-
-        automatic_warning_timer_timestamp = datetime.now(timezone.utc) + timedelta(
-            seconds=preferences.warning_duration
-        )
-        automatic_warning_timer_id = await create_timer(
-            app, automatic_warning_timer_timestamp
-        )
-
+        next_profile_name = get_profile_name(app, user_id, next_profile_id)
         await send_notification(
             app,
+            user_id,
             "automatic_reminder_warning",
-            {
-                "message": f"Your health reminder time has passed. Desk will switch to {next_profile_name} profile in {preferences.warning_duration} seconds."
-            },
+            {"message": f"Switching desk profile to {next_profile_name} profile."},
         )
 
-        await db_set_automatic_warning_timer(
-            app.db_async, reminder.id, automatic_warning_timer_id
-        )
+        desk_id = await get_desk_session_desk_id(app, reminder.desk_session_id)
+        await desk_set_desired_profile(app, desk_id, reminder.next_desk_profile_id)
     else:
         mode = get_mode_from_profile_id(preferences, reminder.next_desk_profile_id)
         MODE_ACTIONS = {"stand": "stand up", "sit": "sit down"}
         action = MODE_ACTIONS[mode]
         await send_notification(
             app,
+            user_id,
             "manual_reminder",
             {"message": f"Your health reminder time has passed. Time to {action}!"},
         )
 
-    await db_clear_next_reminder_timer(app.db_async, reminder.id)
+    # TODO: delete timers
+    await db_complete_reminder(app.db_async, reminder.id)
     logger.info(f"reminder timer for {reminder} processed successfully")
 
 
 async def on_automatic_warning_timer_triggered(app: FastAPI, reminder: HealthReminder):
     logger.info(f"on_automatic_warning_timer_triggered {reminder}")
-    desk_id = await get_desk_session_desk_id(app, reminder.desk_session_id)
+    user_id = await get_desk_session_user_id(app, reminder.desk_session_id)
+    preferences = await db_get_user_health_preferences(app.db_async, user_id)
 
-    await desk_set_desired_profile(app, desk_id, reminder.next_desk_profile_id)
+    next_profile_id = reminder.next_desk_profile_id
+    next_profile_name = get_profile_name(app, user_id, next_profile_id)
+
+    await send_notification(
+        app,
+        user_id,
+        "automatic_reminder_warning",
+        {
+            "message": f"Desk will automatically switch to {next_profile_name} profile in {preferences.warning_duration_s} seconds."
+        },
+    )
+
     await db_clear_next_warning_timer(app.db_async, reminder.id)
 
 
@@ -378,6 +411,7 @@ async def on_health_reminder_paused(app: FastAPI, reminder_id: str, is_paused: b
             await db_clear_next_reminder_timer(app.db_async, reminder_id)
     # It will cause issues if called when automatic warning timer is running
     else:
+        # TODO: this is incorrect
         reminder_timestamp = reminder.started_at + timedelta(
             milliseconds=time_elapsed_before_pause
         )
@@ -387,7 +421,8 @@ async def on_health_reminder_paused(app: FastAPI, reminder_id: str, is_paused: b
 
 # Call is idempotent. Cancelling already cancelled task does nothing special.
 async def on_health_reminder_cancelled(app: FastAPI, reminder_id: str):
-    await db_clear_all_timers(app.db_async, reminder_id)
+    # TODO: delete timers
+    await db_complete_reminder(app.db_async, reminder_id)
 
 
 async def spawn_health_reminder(
@@ -399,8 +434,6 @@ async def spawn_health_reminder(
     if not preferences.is_enabled:
         return
 
-    # Always reminder goes, and if has automatic, then automatic warning. After automatic warning timer, automatically goes up.
-
     next_mode = "sit"  # TODO: probably determine it based on current desk height and middle_desk_height_threshold
     next_timer_duration = get_mode_duration(preferences, next_mode)
     next_desk_profile_id = get_mode_profile_id(preferences, next_mode)
@@ -410,11 +443,23 @@ async def spawn_health_reminder(
     reminder_timer_id = await create_timer(app, reminder_timestamp)
 
     health_reminder = HealthReminder(
+        _id=str(uuid.uuid4()),
         desk_session_id=session_id,
         started_at=started_at,
         next_reminder_timer_id=reminder_timer_id,
         next_desk_profile_id=next_desk_profile_id,
     )
+    if preferences.is_automatic:
+        automatic_warning_timestamp = reminder_timestamp - timedelta(
+            seconds=preferences.warning_duration_s
+        )
+        # TODO: warning timer too early check
+
+        automatic_warning_timer_id = await create_timer(
+            app, automatic_warning_timestamp
+        )
+        health_reminder.automatic_warning_timer_id = automatic_warning_timer_id
+
     reminder_id = await db_create_health_reminder(app.db_async, health_reminder)
     logger.info(f"health reminder {reminder_id} spawned successfully")
 
@@ -451,7 +496,6 @@ async def db_get_user_health_preferences(
 ) -> HealthReminderPreferences:
     preferences = await db.health_preferences.find_one({"user_id": user_id})
     if not preferences:
-        # TODO
         raise HealthReminderPreferencesNotFound(user_id)
     preferences = HealthReminderPreferences(**preferences)
     return preferences
@@ -482,7 +526,6 @@ async def db_get_all_health_preferences(
     preferences = [
         HealthReminderPreferences(**preferences) for preferences in preferences_list
     ]
-    logger.info(f"preferences: {preferences}")
     return preferences
 
 
@@ -521,100 +564,161 @@ async def db_update_user_health_preferences_service(
 async def db_get_all_health_reminders(
     db: AsyncDatabase, offset: int, limit: int
 ) -> list[HealthReminder]:
-    raise NotImplementedError  # TODO
+    health_reminders = (
+        db.health_reminders.find({}).sort("_id", 1).skip(offset).limit(limit)
+    )
+    reminders_list = await health_reminders.to_list()
+    reminders = [HealthReminder(**reminder) for reminder in reminders_list]
+    return reminders
 
 
 # Returns ID
 async def db_create_health_reminder(
     db: AsyncDatabase, health_reminder: HealthReminder
 ) -> str:
-    raise NotImplementedError  # TODO
+    data = jsonable_encoder(health_reminder)
+    res = await db.health_reminders.insert_one(data)
+    return res.inserted_id
 
 
 async def db_get_reminder(db: AsyncDatabase, reminder_id: str) -> HealthReminder:
-    raise NotImplementedError  # TODO
+    reminder = await db.health_reminders.find_one({"_id": reminder_id})
+    if not reminder:
+        raise HealthReminderNotFound(reminder_id)
+    reminder = HealthReminder(**reminder)
+    return reminder
 
 
 async def db_get_active_user_health_reminder(
     db: AsyncDatabase, user_id: str
 ) -> HealthReminder | None:
-    raise NotImplementedError  # TODO
+    # TODO
+    reminder = await db.health_reminders.find_one({"user_id": user_id})
+    if not reminder:
+        return
+    reminder = HealthReminder(**reminder)
+    return reminder
 
 
 async def db_get_reminder_from_timer(
     db: AsyncDatabase, timer_id: str
 ) -> HealthReminder:
-    raise NotImplementedError  # TODO
+    reminder = await db.health_reminders.find_one(
+        {
+            "$or": [
+                {"next_reminder_timer_id": timer_id},
+                {"automatic_warning_timer_id": timer_id},
+            ]
+        }
+    )
+    if not reminder:
+        raise HealthReminderTimerNotFound(timer_id)
+    reminder = HealthReminder(**reminder)
+    return reminder
 
 
 async def db_clear_next_reminder_timer(db: AsyncDatabase, reminder_id: str):
-    raise NotImplementedError  # TODO
+    await db.health_reminders.update_one(
+        {"_id": reminder_id}, {"$set": {"next_reminder_timer_id": None}}
+    )
 
 
 async def db_clear_next_warning_timer(db: AsyncDatabase, reminder_id: str):
-    raise NotImplementedError  # TODO
+    await db.health_reminders.update_one(
+        {"_id": reminder_id}, {"$set": {"automatic_warning_timer_id": None}}
+    )
 
 
 async def db_set_automatic_warning_timer(
     db: AsyncDatabase, reminder_id: str, timer_id: str
 ):
-    raise NotImplementedError  # TODO
+    await db.health_reminders.update_one(
+        {"_id": reminder_id}, {"$set": {"automatic_warning_timer_id": timer_id}}
+    )
 
 
 async def db_set_is_user_paused(
     db: AsyncDatabase, reminder_id: str, is_user_paused: bool
 ):
-    raise NotImplementedError  # TODO
+    await db.health_reminders.update_one(
+        {"_id": reminder_id}, {"$set": {"is_user_paused": is_user_paused}}
+    )
 
 
 async def db_set_is_away_paused(
     db: AsyncDatabase, reminder_id: str, is_away_paused: bool
 ):
-    raise NotImplementedError  # TODO
+    await db.health_reminders.update_one(
+        {"_id": reminder_id}, {"$set": {"is_away_paused": is_away_paused}}
+    )
 
 
 async def db_set_is_paused(db: AsyncDatabase, reminder_id: str, is_paused: bool):
-    raise NotImplementedError  # TODO
+    await db.health_reminders.update_one(
+        {"_id": reminder_id}, {"$set": {"is_paused": is_paused}}
+    )
 
 
 # This also clears time_elapsed_before_pause to 0
 async def db_update_next_reminder_timer(
     db: AsyncDatabase, reminder_id: str, next_reminder_timer_id: str
 ):
-    raise NotImplementedError  # TODO
+    await db.health_reminders.update_one(
+        {"_id": reminder_id},
+        {"$set": {"next_reminder_timer_id": next_reminder_timer_id}},
+    )
 
 
-async def db_clear_all_timers(db: AsyncDatabase, reminder_id: str):
-    raise NotImplementedError  # TODO
+# Clears timers and sets is_active to False
+async def db_complete_reminder(db: AsyncDatabase, reminder_id: str):
+    await db.health_reminders.update_one(
+        {"_id": reminder_id},
+        {
+            "$set": {
+                "is_active": False,
+                "next_reminder_timer_id": None,
+                "automatic_warning_timer_id": None,
+            }
+        },
+    )
 
 
-async def create_timer(app: FastAPI, timestamp: datetime):
-    raise NotImplementedError  # TODO
+async def create_timer(app: FastAPI, timestamp: datetime) -> str:
+    return await app.timer_api.create_timer({"trigger_timestamp": str(timestamp)})
 
 
 async def delete_timer(app: FastAPI, timer_id: str):
-    raise NotImplementedError  # TODO
+    await app.timer_api.delete_timer(timer_id)
 
 
 async def get_desk_session_user_id(app: FastAPI, desk_session_id: str) -> str:
-    raise NotImplementedError  # TODO
+    desk_session = await app.desk_session_api.get_session(desk_session_id)
+    return desk_session["user_id"]
 
 
 async def get_desk_session_desk_id(app: FastAPI, desk_session_id: str) -> str:
-    raise NotImplementedError  # TODO
+    desk_session = await app.desk_session_api.get_session(desk_session_id)
+    return desk_session["desk_id"]
 
 
-# TODO: see desk_data_ingestion.get_timer_data
 async def get_timer_data(app: FastAPI, timer_id: str) -> (str, HealthReminder):
-    raise NotImplementedError  # TODO
+    reminder = await db_get_reminder_from_timer(app.request.db_async, timer_id)
+
+    if reminder["next_reminder_timer_id"] == timer_id:
+        return "reminder", reminder
+    if reminder["automatic_warning_timer_id"] == timer_id:
+        return "warning", reminder
 
 
-async def send_notification(app: FastAPI, ty: str, body: dict):
-    raise NotImplementedError  # TODO
+async def send_notification(app: FastAPI, user_id: str, ty: str, body: dict):
+    await app.websocket_api.send_multicast_websocket_json(
+        user_id, {"ty": "notification", "notification_ty": ty, "body": body}
+    )
 
 
-async def get_profile_name(app: FastAPI, profile_id: str) -> str:
-    raise NotImplementedError  # TODO
+async def get_profile_name(app: FastAPI, user_id: str, profile_id: str) -> str:
+    profile = await app.desk_profile_api.get_user_desk_profile(user_id, profile_id)
+    return profile["name"]
 
 
 # TODO: None result untested
