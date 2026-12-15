@@ -13,6 +13,7 @@ router = APIRouter(prefix="/desk-profiles", tags=["desk_profile"])
 class DeskProfile(BaseModel):
     id: str = Field(alias="_id")
     user_id: str
+    is_default: bool
     name: str = Field(..., min_length=1)
     desk_height_mm: int = Field(..., gt=0)
 
@@ -20,6 +21,7 @@ class DeskProfile(BaseModel):
 class DeskProfileCreate(BaseModel):
     name: str = Field(..., min_length=1)
     desk_height_mm: int = Field(..., gt=0)
+    is_default: bool = False
 
 
 class DeskProfileUpdate(BaseModel):
@@ -68,6 +70,7 @@ async def create_desk_profile(
     document = {
         "_id": str(uuid.uuid4()),
         "user_id": current_user["_id"],
+        "is_default": profile.is_default,
         "name": profile.name,
         "desk_height_mm": profile.desk_height_mm,
     }
