@@ -34,7 +34,9 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 		let detail = 'You do not have permission to perform this action.';
 		try {
 			const body = await res.json();
-			if (body?.detail) detail = body.detail;
+			if (body?.detail) {
+				detail = body.detail;
+			}
 		} catch {}
 		throw new ApiError(detail, 403);
 	}
@@ -42,11 +44,15 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 		let detail = `Request failed (${res.status})`;
 		try {
 			const body = await res.json();
-			if (body?.detail) detail = body.detail;
+			if (body?.detail) {
+				detail = body.detail;
+			}
 		} catch {}
 		throw new ApiError(detail, res.status);
 	}
-	if (res.status === 204) return undefined as T;
+	if (res.status === 204) {
+		return undefined as T;
+	}
 	return res.json();
 }
 
