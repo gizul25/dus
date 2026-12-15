@@ -45,8 +45,17 @@ class HealthReminder(BaseModel):
     next_reminder_timer_id: str | None = None
     next_desk_profile_id: str | None = None
     automatic_warning_timer_id: str | None = None
-    # TODO: remove, as it is not needed, resolved at runtime from preferences
-    is_automatic: bool = False
+
+class HealthReminderClient(BaseModel):
+    id: str = Field(alias="_id")
+    desk_session_id: str
+    started_at: datetime.datetime
+    ends_at: datetime.datetime
+    time_elapsed_before_pause: float = 0
+    is_paused: bool = False
+    is_away_paused: bool = False
+    is_user_paused: bool = False
+    next_profile_name: str = ""
 
 
 class HealthReminderPreferences(BaseModel):

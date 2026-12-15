@@ -55,57 +55,57 @@ async def run():
     # desk_profiles = await desk_profile_api.get_desk_profiles()
     # pprint(desk_profiles)
 
-    # sessions = await admin_desk_session_api.list_sessions()
-    # pprint(sessions)
+    sessions = await admin_desk_session_api.list_sessions()
+    pprint(sessions)
 
-    # session = await user_desk_session_api.check_in(
-    #     "3f457c7f-5d52-4767-89a9-459ed8a8ef5f"
-    # )
-    # pprint(session)
+    session = await user_desk_session_api.check_in(
+        "45cd216d-9eab-4e29-b354-4d5f6640016b"
+    )
+    pprint(session)
 
-    # sessions = await admin_desk_session_api.list_sessions()
-    # pprint(sessions)
+    sessions = await admin_desk_session_api.list_sessions()
+    pprint(sessions)
 
     # latest_realtime_data = await desk_data_ingestion_api.get_latest_realtime_desk_data("3f457c7f-5d52-4767-89a9-459ed8a8ef5f")
     # print('latest_realtime_data', latest_realtime_data)
 
-    desk = await desk_api.get_desk("3f457c7f-5d52-4767-89a9-459ed8a8ef5f")
-    pprint(desk)
+    # desk = await desk_api.get_desk("3f457c7f-5d52-4767-89a9-459ed8a8ef5f")
+    # pprint(desk)
 
-    new_desk_id = await desk_api.create_desk(
-        {
-            "name": "Example desk",
-            "desk_rest_id": "1-2-3-4",
-            "min_height_mm": 700,
-            "max_height_mm": 1200,
-            "desk_category_id": "1",
-        }
-    )
-    # await desk_api.set_desired_desk_height(new_desk_id, 1000)
-    print('running first')
-    await desk_api.update_desk(
-        new_desk_id,
-        {
-            "name": "Example desk",
-            "desk_rest_id": "1-2-3-4",
-            "min_height_mm": 900,
-            "max_height_mm": 1200,
-            "desk_category_id": "1",
-        }
-    )
-    print('completed first')
-    print('running second')
-    await desk_api.update_desk(
-        new_desk_id,
-        {
-            "name": "Example desk",
-            "desk_rest_id": "1-2-3-4",
-            "min_height_mm": 900,
-            "max_height_mm": 1200,
-            "desk_category_id": "1",
-        }
-    )
-    print('completed second')
+    # new_desk_id = await desk_api.create_desk(
+    #     {
+    #         "name": "Example desk",
+    #         "desk_rest_id": "1-2-3-4",
+    #         "min_height_mm": 700,
+    #         "max_height_mm": 1200,
+    #         "desk_category_id": "1",
+    #     }
+    # )
+    # # await desk_api.set_desired_desk_height(new_desk_id, 1000)
+    # print('running first')
+    # await desk_api.update_desk(
+    #     new_desk_id,
+    #     {
+    #         "name": "Example desk",
+    #         "desk_rest_id": "1-2-3-4",
+    #         "min_height_mm": 900,
+    #         "max_height_mm": 1200,
+    #         "desk_category_id": "1",
+    #     }
+    # )
+    # print('completed first')
+    # print('running second')
+    # await desk_api.update_desk(
+    #     new_desk_id,
+    #     {
+    #         "name": "Example desk",
+    #         "desk_rest_id": "1-2-3-4",
+    #         "min_height_mm": 900,
+    #         "max_height_mm": 1200,
+    #         "desk_category_id": "1",
+    #     }
+    # )
+    # print('completed second')
 
 
 asyncio.run(run())

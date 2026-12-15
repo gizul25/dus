@@ -4,14 +4,32 @@
 	import { RiSettings4Line } from 'remixicon-svelte';
 	import Timer from './Timer.svelte';
 	import SettingsDialog from './SettingsDialog.svelte';
+	import {
+		extendHealthReminder,
+		getActiveUserHealthReminder,
+		pauseHealthReminder,
+		type HealthReminder
+	} from '#lib/api/health_reminder.ts';
 
 	let { isCheckedIn } = $props();
 	let settingsDialogOpen = $state(false);
 
-	// time in seconds
-	let totalDuration = $state(30 * 60);
-	let timeRemaining = $state(23 * 60);
-	let isPaused = $state(true);
+	let reminder: HealthReminder | null = $state(null);
+
+	$effect(async () => {
+		if (isCheckedIn) {
+			reminder = await getActiveUserHealthReminder();
+			console.log('reminder', reminder);
+		}
+	});
+
+	async function extendTimer(durationS: number) {
+		reminder = await extendHealthReminder(reminder!.id, durationS);
+	}
+
+	async function requestPause(isUserPaused: boolean) {
+		reminder = await pauseHealthReminder(reminder!.id, isUserPaused);
+	}
 </script>
 
 <Card.Root class="h-full gap-2 py-2">
@@ -22,19 +40,20 @@
 				onclick={() => (settingsDialogOpen = true)}
 				variant="ghost"
 				size="icon-sm"
-				class="size-6 p-0">
+				class="size-6 p-0"
+			>
 				<RiSettings4Line />
 			</Button>
 		</div>
 	</Card.Header>
 	<Card.Content class="flex flex-1 justify-center">
-		<Timer {isCheckedIn} {totalDuration} {timeRemaining} {isPaused} />
+		<Timer {reminder} {requestPause} />
 	</Card.Content>
 	<Card.Footer class="justify-center p-2">
-		{#if isCheckedIn}
-			<Button variant="outline" onclick={() => {timeRemaining += 5 * 60, totalDuration += 5 * 60}}>
-			+ 5 min
-			</Button>
+		{#if isCheckedIn && reminder != null}
+			<Button variant="outline" onclick={() => extendTimer(5 * 60)}>+ 5 min</Button>
+		{:else if isCheckedIn}
+			<p class="p-2">Health reminder timer is inactive.</p>
 		{:else}
 			<p class="p-2">Check in to start your timer.</p>
 		{/if}
