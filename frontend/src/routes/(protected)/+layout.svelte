@@ -8,7 +8,7 @@
 
 	onMount(async () => {
 		try {
-			const response = await fetch('/api/user/me', { credentials: 'include' });
+			const response = await fetch('/api/users/me', { credentials: 'include' });
 
 			if (response.status === 401) {
 				await goto('/login');

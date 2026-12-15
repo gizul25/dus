@@ -64,14 +64,14 @@ function serializeUserUpdate(user: User): UserUpdateJson {
 }
 
 export async function getUsers(): Promise<User[]> {
-    const res = await fetch("/api/admin/users/");
+    const res = await fetch("/api/users/");
     const json = await res.json();
     const users = json.map((u: UserJson) => deserializeUser(u));
     return users;
 }
 
 export async function getUser(id: string): Promise<User> {
-    const res = await fetch(`/api/admin/users/${id}`);
+    const res = await fetch(`/api/users/${id}`);
     const json = await res.json();
     const user = deserializeUser(json);
     return user;
@@ -80,7 +80,7 @@ export async function getUser(id: string): Promise<User> {
 export async function createUser(user: User): Promise<string> {
     const body = serializeUserCreate(user);
     const res = await fetch(
-        `/api/admin/users/`,
+        `/api/users/`,
         {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -94,7 +94,7 @@ export async function createUser(user: User): Promise<string> {
 export async function updateUser(user: User): Promise<User> {
     const body = serializeUserUpdate(user);
     const res = await fetch(
-        `/api/admin/users/${user.id}`,
+        `/api/users/${user.id}`,
         {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
@@ -108,7 +108,7 @@ export async function updateUser(user: User): Promise<User> {
 
 export async function deleteUser(id: string): Promise<void> {
     await fetch(
-        `/api/admin/users/${id}`,
+        `/api/users/${id}`,
         {
             method: 'DELETE',
         }

@@ -6,12 +6,11 @@ import pymongo
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .dependencies import get_current_user
-from .routers import telemetry, desk, user, auth
+from .routers import telemetry, desk
 
 from .desk_reminder import reminder
-from .routers.admin import users as admin_users, desks as admin_desks
-from .services import timer, kafka
+from .routers.admin import desks as admin_desks
+from .services import timer, kafka, user
 
 logging.basicConfig(
     level=logging.INFO,
@@ -54,13 +53,11 @@ def make_app(lifespan):
     )
 
     app.include_router(telemetry.router)
-    app.include_router(user.router)
     app.include_router(desk.router)
-    app.include_router(auth.router)
-    app.include_router(admin_users.router)
+    app.include_router(user.router)
+    app.include_router(user.auth.router)
     app.include_router(admin_desks.router)
     app.include_router(timer.router)
-    
     app.include_router(reminder)
 
     @app.get("/")

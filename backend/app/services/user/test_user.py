@@ -30,7 +30,7 @@ async def test_login_as_admin(client, test_admin):
         json={"email": "admin@example.com", "password": "test123", "mode": "admin"},
     )
     assert response.status_code == 200
-    response = await client.get("/admin/users/")
+    response = await client.get("/users/")
     assert response.status_code == 200
     assert response.json() == [{'_id': 'test-admin', 'first_name': 'Testing', 'last_name': 'Admin', 'email': 'admin@example.com', 'role': 'admin'}]
 
@@ -38,7 +38,7 @@ async def test_login_as_admin(client, test_admin):
 async def test_user_post(client, test_admin):
     await test_login_as_admin(client, test_admin)
 
-    response = await client.post("/admin/users/", json={
+    response = await client.post("/users/", json={
         "_id": "123123123",
         "first_name": "woody",
         "last_name": "tree",
@@ -50,7 +50,7 @@ async def test_user_post(client, test_admin):
     assert response.status_code == 201
     assert response.json() == "123123123"
 
-    response = await client.get("/admin/users/")
+    response = await client.get("/users/")
     assert response.status_code == 200
     assert len(response.json()) == 2 
 
@@ -58,7 +58,7 @@ async def test_user_post(client, test_admin):
 async def test_user_invalid_post(client, test_admin):
     await test_login_as_admin(client, test_admin)
 
-    response = await client.post("/admin/users/", json={
+    response = await client.post("/users/", json={
         "email": "bricky@supa.ch"
     })
     print(response.text)
@@ -68,7 +68,7 @@ async def test_user_invalid_post(client, test_admin):
 async def test_user_delete(client, test_admin):
     await test_login_as_admin(client, test_admin)
 
-    response = await client.post("/admin/users/", json={
+    response = await client.post("/users/", json={
         "_id": "123123123",
         "first_name": "woody",
         "last_name": "tree",
@@ -80,15 +80,15 @@ async def test_user_delete(client, test_admin):
     assert response.status_code == 201
     assert response.json() == "123123123"
 
-    response = await client.get("/admin/users/")
+    response = await client.get("/users/")
     assert response.status_code == 200
     assert len(response.json()) == 2
 
-    response = await client.delete("/admin/users/123123123")
+    response = await client.delete("/users/123123123")
     print(response.text)
     assert response.status_code == 204
 
-    response = await client.get("/admin/users/")
+    response = await client.get("/users/")
     assert response.status_code == 200
     assert response.json() == [{'_id': 'test-admin', 'first_name': 'Testing', 'last_name': 'Admin', 'email': 'admin@example.com', 'role': 'admin'}]
 
@@ -96,11 +96,11 @@ async def test_user_delete(client, test_admin):
 async def test_user_delete_fail(client, test_admin):
     await test_login_as_admin(client, test_admin)
 
-    response = await client.delete("/admin/users/123123123")
+    response = await client.delete("/users/123123123")
     print(response.text)
     assert response.status_code == 404
 
-    response = await client.get("/admin/users/")
+    response = await client.get("/users/")
     assert response.status_code == 200
     assert response.json() == [{'_id': 'test-admin', 'first_name': 'Testing', 'last_name': 'Admin', 'email': 'admin@example.com', 'role': 'admin'}]
 
@@ -108,7 +108,7 @@ async def test_user_delete_fail(client, test_admin):
 async def test_user_put(client, test_admin):
     await test_login_as_admin(client, test_admin)
 
-    response = await client.post("/admin/users/", json={
+    response = await client.post("/users/", json={
         "_id": "123123123",
         "first_name": "woody",
         "last_name": "tree",
@@ -120,11 +120,11 @@ async def test_user_put(client, test_admin):
     assert response.status_code == 201
     assert response.json() == "123123123"
 
-    response = await client.get("/admin/users/123123123")
+    response = await client.get("/users/123123123")
     assert response.status_code == 200
     assert response.json()['first_name'] == 'woody'
 
-    response = await client.put("/admin/users/123123123", json={
+    response = await client.put("/users/123123123", json={
         "first_name": "new woody",
         "last_name": "tree",
         "email": "woody@supa.ch",
@@ -139,7 +139,7 @@ async def test_user_put(client, test_admin):
 async def test_user_put_fail(client, test_admin):
     await test_login_as_admin(client, test_admin)
 
-    response = await client.post("/admin/users/", json={
+    response = await client.post("/users/", json={
         "_id": "123123123",
         "first_name": "woody",
         "last_name": "tree",
@@ -151,14 +151,14 @@ async def test_user_put_fail(client, test_admin):
     assert response.status_code == 201
     assert response.json() == "123123123"
 
-    response = await client.get("/admin/users/123123123")
+    response = await client.get("/users/123123123")
     assert response.status_code == 200
     assert response.json()['first_name'] == 'woody'
 
-    response = await client.put("/admin/users/123123123", json={})
+    response = await client.put("/users/123123123", json={})
     print(response.text)
     assert response.status_code == 422
 
-    response = await client.get("/admin/users/123123123")
+    response = await client.get("/users/123123123")
     assert response.status_code == 200
     assert response.json()['first_name'] == 'woody'
