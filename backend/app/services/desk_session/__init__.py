@@ -14,10 +14,12 @@ from . import desk_sessions
 from .desk_sessions import (
     CheckInRequest,
     DeskSession,
+    DeskStatus,
     SessionConflict,
     SessionFinished,
     StatusUpdateRequest,
     end_session,
+    get_desk_statuses,
     get_open_session_for_desk,
     get_open_session_for_user,
     get_open_sessions_for_desk,
@@ -68,7 +70,9 @@ async def on_kafka_event(
 
             new_desk_height_mm = int(realtime_data["desk_height_mm"])
 
-            task_handler.create_task(on_desk_height_changed(app, desk_id, new_desk_height_mm))
+            task_handler.create_task(
+                on_desk_height_changed(app, desk_id, new_desk_height_mm)
+            )
 
 
 async def on_desk_height_changed(app: FastAPI, desk_id: str, new_desk_height_mm: int):
@@ -124,12 +128,11 @@ def get_user_session(
 
 # TODO: add to design
 # TODO: consider auth
-@router.get("/desk/{desk_id}", response_model=DeskSession | None)
-def get_desk_open_session(
-    desk_id: str,
+@router.get("/desks/statuses", response_model=list[DeskStatus])
+def get_req_desk_statuses(
     request: Request,
 ):
-    return get_open_session_for_desk(request.app.db, desk_id)
+    return get_desk_statuses(request.app.db)
 
 
 @router.get("/{session_id}", response_model=DeskSession)

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { updateStatus } from '#lib/api/desk_sessions.ts';
+	import { checkIn, updateStatus } from '#lib/api/desk_sessions.ts';
 	import Button from '#lib/components/ui/button/button.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import Separator from '#lib/components/ui/separator/separator.svelte';
@@ -36,6 +36,11 @@
 
 	async function setDeskStatus(newDeskStatus) {
 		const newDeskSession = await updateStatus(deskSession.id, newDeskStatus);
+		onNewDeskSession(newDeskSession);
+	}
+
+	async function requestCheckIn(deskId: string) {
+		const newDeskSession = await checkIn(deskId);
 		onNewDeskSession(newDeskSession);
 	}
 
@@ -88,4 +93,4 @@
 		{/if}
 	</Card.Footer>
 </Card.Root>
-<CheckInDialog bind:isCheckedIn bind:open={checkInDialogOpen} />
+<CheckInDialog bind:isCheckedIn bind:open={checkInDialogOpen} {deskSession} {requestCheckIn} />
