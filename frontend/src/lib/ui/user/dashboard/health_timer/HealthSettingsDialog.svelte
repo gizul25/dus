@@ -8,7 +8,7 @@
 
     let { open = $bindable() } = $props();
 	async function onSubmit() {
-        // change password
+        // 
 	}
 </script>
 

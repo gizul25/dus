@@ -5,10 +5,58 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 
+	let { open = $bindable() } = $props();
+	let currentPassword = $state('');
+	let newPassword = $state('');
+	let errorMessage = $state('');
+	let successMessage = $state('');
+	let isSubmitting = $state(false);
 
-    let { open = $bindable() } = $props();
-	async function onSubmit() {
-        // change password
+	$effect(() => { if (open) resetForm(); });
+
+	async function changePassword(event) {
+		event.preventDefault();
+
+		errorMessage = '';
+		successMessage = '';
+		isSubmitting = true;
+
+		if (!currentPassword || !newPassword) {
+			errorMessage = 'Fill both fields to change your password.'
+			isSubmitting = false;
+			return;
+		}
+
+		const response = await fetch('/api/users/me/password', {
+			method: 'PUT',
+			credentials: 'include',
+			headers: {
+				'Content-Type': 'application/json'
+			},
+			body: JSON.stringify({
+				current_password: currentPassword,
+				new_password: newPassword
+			})
+		});
+
+		if (!response.ok) {
+			const data = await response.json();
+			errorMessage = data.detail || 'Password change unsuccessful';
+			isSubmitting = false;
+			return;
+		}
+
+		successMessage = 'Password changed successfully!';
+		currentPassword = '';
+		newPassword = '';
+		isSubmitting = false;
+	}
+
+	function resetForm() {
+		errorMessage = '';
+		successMessage = '';
+		currentPassword = '';
+		newPassword = '';
 	}
 </script>
 
@@ -20,19 +68,27 @@
 			</Dialog.Header>
 			<Field.Group>
 				<Field.Field>
-					<Label for="old-password">Old password</Label>
-					<Input id="old-password" type="password" />
+					<Label for="current-password">Current password</Label>
+					<Input id="current-password" type="password" bind:value={currentPassword} />
 				</Field.Field>
 				<Field.Field>
 					<Label for="new-password">New password</Label>
-					<Input id="new-password" type="password" />
+					<Input id="new-password" type="password" bind:value={newPassword} />
 				</Field.Field>
 			</Field.Group>
+			{#if errorMessage}
+				<p class="text-destructive">{errorMessage}</p>
+			{/if}
+			{#if successMessage}
+				<p class="text-green-600">{successMessage}</p>
+			{/if}
 			<Dialog.Footer>
 				<Dialog.Close type="button" class={buttonVariants({ variant: 'outline' })}>
 					Cancel
 				</Dialog.Close>
-				<Button type="submit" onclick={onSubmit}>Change password</Button>
+				<Button type="submit" disabled={isSubmitting} onclick={changePassword}
+					>Change password</Button
+				>
 			</Dialog.Footer>
 		</Dialog.Content>
 	</form>
