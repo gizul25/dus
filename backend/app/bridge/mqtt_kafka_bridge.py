@@ -12,7 +12,7 @@ import sys
 
 
 class Bridge:
-    def __init__(self, certpath, loop):
+    def __init__(self, certpath):
 
         self.ssl_context = SSLContext(ssl.PROTOCOL_TLSv1_2)
         self.ssl_context.load_cert_chain(certfile=path.relpath(path.join(certpath, 'client.crt')),
@@ -30,14 +30,8 @@ class Bridge:
                              client_id="mqttKafkaBridge")
 
         kafka_bootstrap_servers = os.environ["KAFKA_BOOTSTRAP_SERVERS"]
-        kafka_topics = ('1', '2')
-        kafka_producer = AIOKafkaProducer(
+        self.kafka_producer = AIOKafkaProducer(
             bootstrap_servers=kafka_bootstrap_servers)
-        kafka_consumer = AIOKafkaConsumer(
-            kafka_topics,
-            loop=loop,
-            bootstrap_servers=kafka_bootstrap_servers,
-        )
 
 
 class SensorPacket(ct.Structure):
