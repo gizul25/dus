@@ -2,8 +2,8 @@ import json
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
+from pymongo.asynchronous.database import AsyncDatabase
 
 from ...dependencies import get_current_user
 
@@ -53,6 +53,19 @@ async def get_desk_profile(
 ):
     col = request.app.db_async.desk_profiles
     desk = await col.find_one({"_id": profile_id, "user_id": current_user["_id"]})
+
+    if desk is None:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return desk
+
+# TODO: auth
+@router.get("/user/{user_id}/{profile_id}", response_model=DeskProfile)
+async def get_user_desk_profile(user_id: str, profile_id: str, request: Request):
+    return await _get_desk_profile(request.app.db_async, profile_id, user_id)
+
+
+async def _get_desk_profile(db: AsyncDatabase, profile_id: str, user_id: str) -> dict:
+    desk = await db.desk_profiles.find_one({"_id": profile_id, "user_id": user_id})
 
     if desk is None:
         raise HTTPException(status_code=404, detail="Profile not found")

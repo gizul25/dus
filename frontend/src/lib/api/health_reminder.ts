@@ -16,8 +16,6 @@ export type HealthReminderPreferencesUpdate = {
     sitDuration: number;
     standDuration: number;
     warningDuration: number;
-    mainSittingProfileId: string | null;
-    mainStandingProfileId: string | null;
     isAutomatic: boolean;
 };
 
@@ -26,7 +24,7 @@ export type HealthReminder = {
     deskSessionId: string;
     startedAt: string;
     endsAt: string;
-    timeElapsedBeforePause: number;
+    timeElapsedBeforePauseMs: number;
     isPaused: boolean;
     isAwayPaused: boolean;
     isUserPaused: boolean;
@@ -57,8 +55,6 @@ export async function updateHealthReminderPreferences(preferences: HealthReminde
         sitDuration: preferences.sitDuration,
         standDuration: preferences.standDuration,
         warningDuration: preferences.warningDuration,
-        mainSittingProfileId: preferences.mainSittingProfileId,
-        mainStandingProfileId: preferences.mainStandingProfileId,
         isAutomatic: preferences.isAutomatic
     };
     return new Promise((resolve) => {
@@ -72,7 +68,7 @@ export async function getActiveUserHealthReminder(): Promise<HealthReminder> {
         deskSessionId: "456789",
         startedAt: "2026-12-14T14:26:49.667863Z",
         endsAt: "2026-12-14T15:26:49.667863Z",
-        timeElapsedBeforePause: 0,
+        timeElapsedBeforePauseMs: 0,
         isPaused: false,
         isAwayPaused: false,
         isUserPaused: false,
@@ -95,7 +91,7 @@ export async function pauseHealthReminder(id: string, isPaused: boolean): Promis
         deskSessionId: "456789",
         startedAt: "2026-12-15T14:26:49.667863Z",
         endsAt: "2026-12-15T15:26:49.667863Z",
-        timeElapsedBeforePause: 300,
+        timeElapsedBeforePauseMs: 300000,
         isPaused: true,
         isAwayPaused: false,
         isUserPaused: true,
@@ -112,7 +108,7 @@ export async function extendHealthReminder(id: string, durationS: number): Promi
         deskSessionId: "456789",
         startedAt: "2026-12-15T14:26:49.667863Z",
         endsAt: "2026-12-15T15:31:49.667863Z",
-        timeElapsedBeforePause: 0,
+        timeElapsedBeforePauseMs: 0,
         isPaused: false,
         isAwayPaused: false,
         isUserPaused: false,

@@ -58,24 +58,6 @@
 							<p>min</p>
 						</div>
 					</Field.Field>
-					<Field.Field>
-						<Label for="sitting-profile-id">Main sitting profile ID</Label>
-						<div class="flex items-center gap-2">
-							<Input
-								id="sitting-profile-id"
-								bind:value={editingPreferences!.mainSittingProfileId}
-							/>
-						</div>
-					</Field.Field>
-					<Field.Field>
-						<Label for="standing-profile-id">Main standing profile ID</Label>
-						<div class="flex items-center gap-2">
-							<Input
-								id="standing-profile-id"
-								bind:value={editingPreferences!.mainStandingProfileId}
-							/>
-						</div>
-					</Field.Field>
 					<Separator />
 					<Field.Field orientation="horizontal">
 						<Field.Content>

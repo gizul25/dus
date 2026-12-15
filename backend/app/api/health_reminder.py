@@ -1,0 +1,65 @@
+import logging
+
+from httpx import AsyncClient, ReadTimeout
+
+from .common import InvalidAPIResponseException
+
+logger = logging.getLogger(__name__)
+
+
+class HealthReminderAPI:
+    def __init__(self, hostname: str, client: AsyncClient):
+        self._base_url = f"{hostname}/health-reminder"
+        self._client = client
+
+    async def list_health_preferences(
+        self, offset: int | None = None, limit: int | None = None
+    ) -> list[dict]:
+        try:
+            params = {}
+            if offset is not None:
+                params["offset"] = offset
+            if limit is not None:
+                params["limit"] = limit
+
+            res = await self._client.get(f"{self._base_url}/preferences", params=params)
+            if res.status_code != 200:
+                raise InvalidAPIResponseException(res, 200)
+            return res.json()
+        except ReadTimeout as e:
+            logger.error(f"Read timeout on URL: {e.request.url}")
+            raise
+
+    async def get_user_health_reminder_preferences(self) -> dict:
+        try:
+            res = await self._client.get(f"{self._base_url}/preferences/user")
+            if res.status_code != 200:
+                raise InvalidAPIResponseException(res, 200)
+            return res.json()
+        except ReadTimeout as e:
+            logger.error(f"Read timeout on URL: {e.request.url}")
+            raise
+
+    async def update_user_health_reminder_preferences(self, req: dict) -> dict:
+        try:
+            res = await self._client.put(f"{self._base_url}/preferences/user", json=req)
+            if res.status_code != 200:
+                raise InvalidAPIResponseException(res, 200)
+            return res.json()
+        except ReadTimeout as e:
+            logger.error(f"Read timeout on URL: {e.request.url}")
+            raise
+
+    async def update_health_reminder_preferences_service(
+        self, user_id: str, req: dict
+    ) -> dict:
+        try:
+            res = await self._client.put(
+                f"{self._base_url}/preferences/{user_id}", json=req
+            )
+            if res.status_code != 200:
+                raise InvalidAPIResponseException(res, 200)
+            return res.json()
+        except ReadTimeout as e:
+            logger.error(f"Read timeout on URL: {e.request.url}")
+            raise

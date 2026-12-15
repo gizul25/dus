@@ -40,6 +40,18 @@ class DeskProfileAPI:
             logger.error(f"Read timeout on URL: {e.request.url}")
             raise
 
+    async def get_user_desk_profile(self, user_id: str, profile_id: str) -> dict:
+        try:
+            res = await self._client.get(
+                f"{self._base_url}/user/{user_id}/{profile_id}"
+            )
+            if res.status_code != 200:
+                raise InvalidAPIResponseException(res, 200)
+            return res.json()
+        except ReadTimeout as e:
+            logger.error(f"Read timeout on URL: {e.request.url}")
+            raise
+
     async def create_desk_profile(self, req: dict) -> str:
         try:
             res = await self._client.post(f"{self._base_url}/", json=req)

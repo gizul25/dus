@@ -5,7 +5,16 @@ import uuid
 from datetime import timedelta, timezone
 
 from aiokafka import AIOKafkaConsumer
-from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Request, status
+from fastapi import (
+    APIRouter,
+    Body,
+    Depends,
+    FastAPI,
+    HTTPException,
+    Request,
+    status,
+)
+from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -33,12 +42,16 @@ class InvalidProfileModeException(Exception):
         super().__init__(f"Invalid profile ID for mode: {profile_id}")
 
 
+class HealthReminderPreferencesNotFound(Exception):
+    def __init__(self, user_id: str):
+        super().__init__(f"Health reminder preferences not found for user {user_id}")
+
+
 class HealthReminder(BaseModel):
     id: str = Field(alias="_id")
     desk_session_id: str
     started_at: datetime.datetime
-    # Time elapsed is in ms
-    time_elapsed_before_pause: float = 0
+    time_elapsed_before_pause_ms: int = 0
     is_paused: bool = False
     is_away_paused: bool = False
     is_user_paused: bool = False
@@ -46,12 +59,13 @@ class HealthReminder(BaseModel):
     next_desk_profile_id: str | None = None
     automatic_warning_timer_id: str | None = None
 
+
 class HealthReminderClient(BaseModel):
     id: str = Field(alias="_id")
     desk_session_id: str
     started_at: datetime.datetime
     ends_at: datetime.datetime
-    time_elapsed_before_pause: float = 0
+    time_elapsed_before_pause_ms: int = 0
     is_paused: bool = False
     is_away_paused: bool = False
     is_user_paused: bool = False
@@ -71,12 +85,19 @@ class HealthReminderPreferences(BaseModel):
     is_automatic: bool = False
 
 
-class HealthReminderPreferencesUpdate(BaseModel):
+class HealthReminderPreferencesUpdateService(BaseModel):
     sit_duration: int = Field(gt=0)
     stand_duration: int = Field(gt=0)
     warning_duration: int = Field(gt=0)
     main_sitting_profile_id: str | None = None
     main_standing_profile_id: str | None = None
+    is_automatic: bool = False
+
+
+class HealthReminderPreferencesUpdateClient(BaseModel):
+    sit_duration: int = Field(gt=0)
+    stand_duration: int = Field(gt=0)
+    warning_duration: int = Field(gt=0)
     is_automatic: bool = False
 
 
@@ -115,27 +136,26 @@ async def on_kafka_event(
                 task_handler.create_task(
                     on_automatic_warning_timer_triggered(app, reminder)
                 )
-# TODO: cancel endpoint
 
 
-# /all is a bit unconventional, but it is only meant for admins
 @router.get(
-    "/preferences/all",
+    "/preferences",
     response_model=list[HealthReminderPreferences],
     dependencies=[Depends(get_current_admin)],
 )
-async def get_all_health_reminder_preferences(
+async def list_all_health_reminder_preferences(
     request: Request, offset: int = 0, limit: int = 100
 ):
     return await db_get_all_health_preferences(request.app.db_async, offset, limit)
 
 
 @router.get("/preferences/user", response_model=HealthReminderPreferences)
-async def get_health_reminder_preferences(
+async def get_user_health_reminder_preferences(
     request: Request, current_user: dict = Depends(get_current_user)
 ):
     user_id = current_user["_id"]
     default_preferences = HealthReminderPreferences(
+        _id="0",  # will be filled in later
         user_id=user_id,
         sit_duration=DEFAULT_SIT_DURATION,
         stand_duration=DEFAULT_STAND_DURATION,
@@ -149,55 +169,53 @@ async def get_health_reminder_preferences(
 
 # TODO: update this endpoint to use db_* calls for database for consistency, and async MongoDB
 @router.put("/preferences/user", response_model=HealthReminderPreferences)
-def update_health_reminder_preferences(
+async def update_user_health_reminder_preferences(
     request: Request,
-    profile: HealthReminderPreferencesUpdate,
+    profile: HealthReminderPreferencesUpdateClient,
     current_user: dict = Depends(get_current_user),
 ):
-    col = request.app.db.health_reminder_preferences
-    col_desk = request.app.db.desk_profiles
+    return await db_update_user_health_preferences_client(
+        request.app.db_async, current_user["_id"], profile
+    )
 
-    standing_profile = None
-    sitting_profile = None
 
-    if profile.main_standing_profile_id is not None:
-        standing_profile = col_desk.find_one(
-            {"_id": profile.main_standing_profile_id, "user_id": current_user["_id"]}
-        )
-
-    if profile.main_sitting_profile_id is not None:
-        sitting_profile = col_desk.find_one(
-            {"_id": profile.main_sitting_profile_id, "user_id": current_user["_id"]}
-        )
-
-    if profile.main_standing_profile_id is not None and standing_profile is None:
+@router.put(
+    "/preferences/{user_id}",
+    response_model=HealthReminderPreferences,
+    dependencies=[Depends(get_current_admin)],
+)
+async def update_health_reminder_preferences_service(
+    user_id: str,
+    request: Request,
+    profile: HealthReminderPreferencesUpdateService,
+):
+    if profile.main_sitting_profile_id is None:
+        raise HTTPException(status_code=404, detail="Sitting profile not found")
+    if profile.main_standing_profile_id is None:
         raise HTTPException(status_code=404, detail="Standing profile not found")
 
-    if profile.main_sitting_profile_id is not None and sitting_profile is None:
+    sitting_profile_height = await get_profile_height(
+        request.app, user_id, profile.main_sitting_profile_id
+    )
+    standing_profile_height = await get_profile_height(
+        request.app, user_id, profile.main_standing_profile_id
+    )
+    if sitting_profile_height is None:
+        raise HTTPException(status_code=404, detail="Sitting profile not found")
+    if standing_profile_height is None:
         raise HTTPException(status_code=404, detail="Sitting profile not found")
 
-    middle_height = None
-    if standing_profile is not None and sitting_profile is not None:
-        sit = sitting_profile["desk_height_mm"]
-        stand = standing_profile["desk_height_mm"]
+    # Still can be circumvented by modifying desk profile height after call, but it will not update
+    # desk middle height
+    if sitting_profile_height > standing_profile_height:
+        raise HTTPException(
+            status_code=422, detail="Sitting height is greater than standing height"
+        )
+    middle_height = (sitting_profile_height + standing_profile_height) // 2
 
-        if stand > sit:
-            middle_height = (sit + stand) / 2
-        else:
-            raise HTTPException(
-                status_code=422, detail="Sitting is greater than standing"
-            )
-
-    update_data = profile.model_dump()
-    update_data["middle_desk_height_threshold"] = middle_height
-
-    preference = col.update_one(
-        {"user_id": current_user["_id"]},
-        {"$set": update_data, "$setOnInsert": {"_id": str(uuid.uuid4())}},
-        upsert=True,
+    return await db_update_user_health_preferences_service(
+        request.app.db_async, user_id, profile, middle_height
     )
-    find = col.find_one({"user_id": current_user["_id"]})
-    return find
 
 
 # /all is a bit unconventional, but it is only meant for admins
@@ -237,31 +255,25 @@ async def get_reminder(
     return reminder
 
 
-@router.put(
-    "/reminders/{id}/user_pause",
-    status_code=status.HTTP_204_NO_CONTENT
-)
+@router.put("/reminders/{id}/user_pause", status_code=status.HTTP_204_NO_CONTENT)
 async def pause_reminder(
     id: str,
     request: Request,
     current_user: dict = Depends(get_current_user),
-    is_paused: bool = Body(...)
+    is_paused: bool = Body(...),
 ):
     # TODO: don't forget to validate user
-    raise NotImplementedError # TODO
+    raise NotImplementedError  # TODO
 
 
-@router.put(
-    "/reminders/{id}/cancel",
-    status_code=status.HTTP_204_NO_CONTENT
-)
+@router.put("/reminders/{id}/cancel", status_code=status.HTTP_204_NO_CONTENT)
 async def cancel_reminder(
     id: str,
     request: Request,
     current_user: dict = Depends(get_current_user),
 ):
     # TODO: don't forget to validate user
-    raise NotImplementedError # TODO
+    raise NotImplementedError  # TODO
 
 
 async def on_desk_session_started(
@@ -433,22 +445,77 @@ def get_mode_from_profile_id(
     raise InvalidProfileModeException(profile_id)
 
 
+# Raises exception if not found
 async def db_get_user_health_preferences(
     db: AsyncDatabase, user_id: str
 ) -> HealthReminderPreferences:
-    raise NotImplementedError  # TODO
+    preferences = await db.health_preferences.find_one({"user_id": user_id})
+    if not preferences:
+        # TODO
+        raise HealthReminderPreferencesNotFound(user_id)
+    preferences = HealthReminderPreferences(**preferences)
+    return preferences
 
 
 async def db_get_user_health_preferences_or_default(
     db: AsyncDatabase, user_id: str, default: HealthReminderPreferences
 ) -> HealthReminderPreferences:
-    raise NotImplementedError  # TODO
+    preferences = await db.health_preferences.find_one({"user_id": user_id})
+    if preferences:
+        preferences = HealthReminderPreferences(**preferences)
+        return preferences
+
+    preferences = default.copy()
+    preferences.id = str(uuid.uuid4())
+    data = jsonable_encoder(preferences)
+    await db.health_preferences.insert_one(data)
+    return preferences
 
 
 async def db_get_all_health_preferences(
     db: AsyncDatabase, offset: int, limit: int
 ) -> list[HealthReminderPreferences]:
-    raise NotImplementedError  # TODO
+    health_preferences = (
+        db.health_preferences.find({}).sort("_id", 1).skip(offset).limit(limit)
+    )
+    preferences_list = await health_preferences.to_list()
+    preferences = [
+        HealthReminderPreferences(**preferences) for preferences in preferences_list
+    ]
+    logger.info(f"preferences: {preferences}")
+    return preferences
+
+
+async def db_update_user_health_preferences_client(
+    db: AsyncDatabase, user_id: str, profile: HealthReminderPreferencesUpdateClient
+) -> HealthReminderPreferences:
+    data = jsonable_encoder(profile)
+    await db.health_preferences.update_one(
+        {"user_id": user_id},
+        {"$set": data},
+    )
+
+    preferences = await db.health_preferences.find_one({"user_id": user_id})
+    preferences = HealthReminderPreferences(**preferences)
+    return preferences
+
+
+async def db_update_user_health_preferences_service(
+    db: AsyncDatabase,
+    user_id: str,
+    profile: HealthReminderPreferencesUpdateService,
+    middle_height: int,
+) -> HealthReminderPreferences:
+    data = jsonable_encoder(profile)
+    data["middle_desk_height_threshold"] = middle_height
+    await db.health_preferences.update_one(
+        {"user_id": user_id},
+        {"$set": data},
+    )
+
+    preferences = await db.health_preferences.find_one({"user_id": user_id})
+    preferences = HealthReminderPreferences(**preferences)
+    return preferences
 
 
 async def db_get_all_health_reminders(
@@ -548,6 +615,12 @@ async def send_notification(app: FastAPI, ty: str, body: dict):
 
 async def get_profile_name(app: FastAPI, profile_id: str) -> str:
     raise NotImplementedError  # TODO
+
+
+# TODO: None result untested
+async def get_profile_height(app: FastAPI, user_id: str, profile_id: str) -> int | None:
+    profile = await app.desk_profile_api.get_user_desk_profile(user_id, profile_id)
+    return profile["desk_height_mm"]
 
 
 async def desk_set_desired_profile(app: FastAPI, desk_id: str, profile_id: str):

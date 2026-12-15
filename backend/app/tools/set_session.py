@@ -1,8 +1,21 @@
+import sys
+
+sys.path.append("/app/backend")
+
 import asyncio
 from pprint import pprint
 
 import httpx
-from api import AuthAPI, DeskAPI, DeskDataIngestionAPI, DeskProfileAPI, DeskSessionAPI
+
+from app.api import (
+    AuthAPI,
+    DeskAPI,
+    DeskDataIngestionAPI,
+    DeskProfileAPI,
+    DeskSessionAPI,
+    HealthReminderAPI,
+    UserAPI,
+)
 
 
 class Script:
@@ -36,6 +49,10 @@ class Script:
             "http://nginx:8080/api", self.user_client
         )
         self.desk_api = DeskAPI("http://nginx:8080/api", self.admin_client)
+        self.health_reminder_api = HealthReminderAPI(
+            "http://nginx:8080/api", self.admin_client
+        )
+        self.user_api = UserAPI("http://nginx:8080/api", self.user_client)
 
     async def _desk_profiles_init(self):
         desk_profiles = await self.desk_profile_api.get_desk_profiles()
@@ -133,12 +150,35 @@ class Script:
         )
         print("completed second")
 
+    async def _health_preferences(self):
+        preferences = await self.health_reminder_api.list_health_preferences()
+        pprint(preferences)
+
+        preferences = (
+            await self.health_reminder_api.get_user_health_reminder_preferences()
+        )
+        pprint(preferences)
+
+        me = await self.user_api.me()
+        pprint(me)
+        user_id = me["id"]
+
+        preferences["main_sitting_profile_id"] = "8ebf438d-9d95-4a19-aeb7-5fe1b54a264e"
+        preferences["main_standing_profile_id"] = "dfe095af-7cd4-44fd-910b-24143e884ff3"
+        res = await self.health_reminder_api.update_health_reminder_preferences_service(
+            user_id, preferences
+        )
+        pprint(res)
+
+        preferences = await self.health_reminder_api.list_health_preferences()
+        pprint(preferences)
+
 
 async def run():
     script = Script()
     await script.init()
 
-    await script._desk_profiles_init()
+    await script._health_preferences()
 
 
 asyncio.run(run())

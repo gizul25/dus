@@ -35,7 +35,7 @@
 			passedMs = dateNow - startDate;
 			dateTimeDiff = endDate - dateNow;
 		} else {
-			passedMs = reminder.timeElapsedBeforePause * 1000;
+			passedMs = reminder.timeElapsedBeforePauseMs;
 			dateTimeDiff = endDate - startDate - passedMs;
 		}
 
@@ -45,7 +45,7 @@
 		if (dateTimeDiff < 0) {
 			dateTimeDiff = 0;
 		}
-		console.log(!reminder.isPaused, reminder.timeElapsedBeforePause, 'passedMs', passedMs, dateTimeDiff)
+		console.log(!reminder.isPaused, reminder.timeElapsedBeforePauseMs, 'passedMs', passedMs, dateTimeDiff)
 
 		remainingPercentage = (1. - (passedMs / totalMs)) * 100;
 		formattedTime = timeDiffFormattedString(dateTimeDiff);
