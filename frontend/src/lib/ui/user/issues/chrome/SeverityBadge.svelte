@@ -35,7 +35,7 @@
 </script>
 
 <span
-	class="inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider {c.cls} {className}"
+	class="inline-flex w-22 shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-2 py-1 text-[12px] font-bold uppercase tracking-wider {c.cls} {className}"
 >
 	{c.label}
 </span>

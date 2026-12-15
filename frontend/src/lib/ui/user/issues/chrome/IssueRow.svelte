@@ -51,14 +51,14 @@
 </script>
 
 <div class="rounded-md border border-border bg-card transition-colors {isResolved ? 'opacity-70' : ''}">
-	<div class="flex items-start gap-3 p-3">
+	<div class="flex items-center gap-3 p-3">
 		<button
 			type="button"
-			class="flex min-w-0 flex-1 items-start gap-3 text-left"
+			class="flex min-w-0 flex-1 items-center gap-3 text-left"
 			onclick={onToggle}
 			aria-expanded={expanded}
 		>
-			<SeverityBadge severity={issue.severity} className="mt-0.5 shrink-0" />
+			<SeverityBadge severity={issue.severity} className="mt-0.5 shrink-0"/>
 			<div class="min-w-0 flex-1">
 				<div class="flex flex-wrap items-baseline gap-2">
 					<span class="truncate text-sm font-medium">

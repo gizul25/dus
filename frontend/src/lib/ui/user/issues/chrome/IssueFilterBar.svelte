@@ -19,6 +19,10 @@
 	];
 </script>
 
+<p class="text-[11px] text-muted-foreground">
+	Click an issue to see its description.
+</p>
+
 <div class="flex flex-wrap items-center gap-2 rounded-md border border-border bg-card p-2 text-xs">
 	<select
 		value={issueStore.filter.deskId ?? ''}
