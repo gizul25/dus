@@ -1,25 +1,20 @@
 <script lang="ts">
 	import * as Card from '#lib/components/ui/card';
-	import { Button } from '#lib/components/ui/button';
-	import type { IssueCreateInput, Severity } from '../types';
+	import Button from '#lib/components/ui/button/button.svelte';
+	import type { IssueCreateInput } from '../types';
 	import { issueStore } from '../store.svelte';
 
-	let desk_id = $state(issueStore.desks[0]?.id ?? '');
-	let severity = $state<Severity>('error');
-	let reporter_user_id = $state<string>(issueStore.currentUserId);
-	let error_code = $state('');
+	let desk_id = $state('');
 	let title = $state('');
 	let description = $state('');
 	let submitting = $state(false);
 	let error = $state('');
 
-	const severities: { value: Severity; label: string }[] = [
-		{ value: 'info', label: 'Info' },
-		{ value: 'warning', label: 'Warning' },
-		{ value: 'error', label: 'Error' },
-		{ value: 'fatal', label: 'Fatal' },
-		{ value: 'user-reported', label: 'User-reported' }
-	];
+	$effect(() => {
+		if (!desk_id && issueStore.desks.length > 0) {
+			desk_id = issueStore.desks[0].id;
+		}
+	});
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
@@ -31,14 +26,10 @@
 		try {
 			const input: IssueCreateInput = {
 				desk_id,
-				reporter_user_id: reporter_user_id || null,
-				severity,
-				error_code: error_code.trim() || null,
 				title: title.trim() || null,
 				description: description.trim() || null
 			};
 			await issueStore.create(input);
-			error_code = '';
 			title = '';
 			description = '';
 		} catch (e) {
@@ -56,53 +47,17 @@
 	<Card.Content class="pt-4">
 		<form onsubmit={submit} class="space-y-3">
 			<div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-				<label class="block text-xs">
+				<label class="block text-xs md:col-span-1">
 					<span class="mb-1 block text-muted-foreground">Desk</span>
 					<select
 						bind:value={desk_id}
+						disabled={issueStore.desks.length === 0}
 						class="w-full rounded border border-border bg-background px-2 py-1.5 text-sm"
 					>
 						{#each issueStore.desks as d (d.id)}
 							<option value={d.id}>{d.name}</option>
 						{/each}
 					</select>
-				</label>
-
-				<label class="block text-xs">
-					<span class="mb-1 block text-muted-foreground">Severity</span>
-					<select
-						bind:value={severity}
-						class="w-full rounded border border-border bg-background px-2 py-1.5 text-sm"
-					>
-						{#each severities as s (s.value)}
-							<option value={s.value}>{s.label}</option>
-						{/each}
-					</select>
-				</label>
-
-				<label class="block text-xs">
-					<span class="mb-1 block text-muted-foreground">Reporter</span>
-					<select
-						bind:value={reporter_user_id}
-						class="w-full rounded border border-border bg-background px-2 py-1.5 text-sm"
-					>
-						{#each issueStore.users as u (u.id)}
-							<option value={u.id}>
-								{u.name}{u.id === issueStore.currentUserId ? ' (me)' : ''}
-							</option>
-						{/each}
-					</select>
-				</label>
-			</div>
-
-			<div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-				<label class="block text-xs md:col-span-1">
-					<span class="mb-1 block text-muted-foreground">Error code</span>
-					<input
-						bind:value={error_code}
-						placeholder="E.g. E001"
-						class="w-full rounded border border-border bg-background px-2 py-1.5 text-sm font-mono"
-					/>
 				</label>
 
 				<label class="block text-xs md:col-span-2">
@@ -130,6 +85,9 @@
 			{/if}
 
 			<div class="flex items-center justify-end gap-2">
+				<p class="flex-1 text-[11px] text-muted-foreground">
+					Reported as <span class="font-medium">user-reported</span>.
+				</p>
 				<Button type="submit" size="sm" disabled={submitting || !desk_id}>
 					{submitting ? 'Submitting…' : 'Report issue'}
 				</Button>

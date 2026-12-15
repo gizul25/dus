@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button } from '#lib/components/ui/button';
+	import Button from '#lib/components/ui/button/button.svelte';
 	import type { Issue } from '../types';
 	import { issueStore } from '../store.svelte';
 	import SeverityBadge from './SeverityBadge.svelte';
@@ -18,6 +18,8 @@
 	const isResolved = $derived(issue.resolved_at !== null);
 	const createdAgo = $derived(formatAgo(issue.created_at));
 	const resolvedAgo = $derived(issue.resolved_at ? formatAgo(issue.resolved_at) : null);
+	const canResolve = $derived(issueStore.canResolve(issue));
+	const canAttempt = $derived(issueStore.currentUser === null || canResolve);
 
 	function formatAgo(iso: string): string {
 		const ms = Date.now() - new Date(iso).getTime();
@@ -58,22 +60,22 @@
 			onclick={onToggle}
 			aria-expanded={expanded}
 		>
-			<SeverityBadge severity={issue.severity} className="mt-0.5 shrink-0"/>
+			<SeverityBadge severity={issue.severity} />
 			<div class="min-w-0 flex-1">
 				<div class="flex flex-wrap items-baseline gap-2">
 					<span class="truncate text-sm font-medium">
 						{issue.title ?? issue.error_code ?? '(no title)'}
 					</span>
-					{#if issue.error_code && issue.title}
+					{#if issue.error_code !== null && issue.title}
 						<span class="font-mono text-[10px] text-muted-foreground">
 							{issue.error_code}
 						</span>
 					{/if}
 				</div>
 				<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
-					<span>Desk <span class="font-medium text-foreground/80">{issueStore.deskName(issue.desk_id)}</span></span>
+					<span>Desk <span class="font-medium text-foreground/80">{issueStore.deskDisplay(issue)}</span></span>
 					<span>·</span>
-					<span>Reported by <span class="font-medium text-foreground/80">{issueStore.userName(issue.reporter_user_id)}</span></span>
+					<span>Reported by <span class="font-medium text-foreground/80">{issueStore.reporterDisplay(issue)}</span></span>
 					<span>·</span>
 					<span>{createdAgo}</span>
 					{#if resolvedAgo}
@@ -90,7 +92,8 @@
 				variant="outline"
 				class="shrink-0"
 				onclick={resolve}
-				disabled={resolving}
+				disabled={resolving || !canAttempt}
+				title={!canAttempt ? 'Only the reporter or an admin can resolve' : undefined}
 			>
 				{resolving ? 'Resolving…' : 'Resolve'}
 			</Button>

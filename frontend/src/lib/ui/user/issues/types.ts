@@ -3,20 +3,28 @@ export type Severity = 'info' | 'warning' | 'error' | 'fatal' | 'user-reported';
 export interface Issue {
 	id: string;
 	desk_id: string;
+	desk_name: string | null;
 	reporter_user_id: string | null;
+	reporter_first_name: string | null;
+	reporter_last_name: string | null;
 	created_at: string;
 	resolved_at: string | null;
 	severity: Severity;
-	error_code: string | null;
+	error_code: number | null;
 	title: string | null;
 	description: string | null;
 }
 
 export interface IssueCreateInput {
 	desk_id: string;
-	reporter_user_id: string | null;
-	severity: Severity;
-	error_code?: string | null;
+	title?: string | null;
+	description?: string | null;
+}
+
+export interface IssueUpdateInput {
+	desk_id?: string;
+	severity?: Severity;
+	error_code?: number | null;
 	title?: string | null;
 	description?: string | null;
 }
@@ -28,12 +36,14 @@ export interface IssueFilter {
 	state: 'all' | 'open' | 'resolved';
 }
 
-export interface UserInfo {
+export interface DeskInfo {
 	id: string;
 	name: string;
 }
 
-export interface DeskInfo {
+export interface CurrentUser {
 	id: string;
-	name: string;
+	role: 'user' | 'admin';
+	first_name: string;
+	last_name: string;
 }

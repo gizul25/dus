@@ -41,8 +41,8 @@
 		class="h-8 rounded border border-border bg-background px-2 text-xs"
 	>
 		<option value="">All reporters</option>
-		{#each issueStore.users as u (u.id)}
-			<option value={u.id}>{u.name}</option>
+		{#each issueStore.reporterOptions as r (r.id)}
+			<option value={r.id}>{r.name}</option>
 		{/each}
 		<option value="system">System</option>
 	</select>
