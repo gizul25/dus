@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from aiokafka import AIOKafkaConsumer
+from dateutil.parser import parse as datetime_parse
 from fastapi import (
     APIRouter,
     Body,
@@ -58,8 +59,10 @@ class HealthReminderTimerNotFound(Exception):
 
 class HealthReminder(BaseModel):
     id: str = Field(alias="_id")
+    user_id: str
     desk_session_id: str
     started_at: datetime
+    time_duration_ms: int
     time_elapsed_before_pause_ms: int = 0
     is_active: bool = True
     is_paused: bool = False
@@ -74,12 +77,12 @@ class HealthReminderClient(BaseModel):
     id: str = Field(alias="_id")
     desk_session_id: str
     started_at: datetime
-    ends_at: datetime
-    time_elapsed_before_pause_ms: int = 0
-    is_paused: bool = False
-    is_away_paused: bool = False
-    is_user_paused: bool = False
-    next_profile_name: str = ""
+    time_duration_ms: int
+    time_elapsed_before_pause_ms: int
+    is_paused: bool
+    is_away_paused: bool
+    is_user_paused: bool
+    next_profile_name: str
 
 
 class HealthReminderCreate(BaseModel):
@@ -244,7 +247,7 @@ async def get_all_health_reminders(request: Request, offset: int = 0, limit: int
     return await db_get_all_health_reminders(request.app.db_async, offset, limit)
 
 
-@router.get("/reminders/user", response_model=HealthReminder)
+@router.get("/reminders/user", response_model=HealthReminderClient)
 async def get_active_user_reminder(
     request: Request,
     current_user: dict = Depends(get_current_user),
@@ -253,7 +256,21 @@ async def get_active_user_reminder(
     reminder = await db_get_active_user_health_reminder(request.app.db_async, user_id)
     if reminder is None:
         raise HTTPException(404, "Active user health reminder not found")
-    return reminder
+
+    next_profile_id = reminder.next_desk_profile_id
+    next_profile_name = await get_profile_name(request.app, user_id, next_profile_id)
+    reminder_client = HealthReminderClient(
+        _id=reminder.id,
+        desk_session_id=reminder.desk_session_id,
+        started_at=reminder.started_at,
+        time_duration_ms=reminder.time_duration_ms,
+        time_elapsed_before_pause_ms=reminder.time_elapsed_before_pause_ms,
+        is_paused=reminder.is_paused,
+        is_away_paused=reminder.is_away_paused,
+        is_user_paused=reminder.is_user_paused,
+        next_profile_name=next_profile_name,
+    )
+    return reminder_client
 
 
 @router.get(
@@ -435,17 +452,19 @@ async def spawn_health_reminder(
         return
 
     next_mode = "sit"  # TODO: probably determine it based on current desk height and middle_desk_height_threshold
-    next_timer_duration = get_mode_duration(preferences, next_mode)
+    time_duration_ms = get_mode_duration_ms(preferences, next_mode)
     next_desk_profile_id = get_mode_profile_id(preferences, next_mode)
 
     started_at = datetime.now(timezone.utc)
-    reminder_timestamp = started_at + next_timer_duration
+    reminder_timestamp = started_at + timedelta(milliseconds=time_duration_ms)
     reminder_timer_id = await create_timer(app, reminder_timestamp)
 
     health_reminder = HealthReminder(
         _id=str(uuid.uuid4()),
+        user_id=user_id,
         desk_session_id=session_id,
         started_at=started_at,
+        time_duration_ms=time_duration_ms,
         next_reminder_timer_id=reminder_timer_id,
         next_desk_profile_id=next_desk_profile_id,
     )
@@ -464,11 +483,11 @@ async def spawn_health_reminder(
     logger.info(f"health reminder {reminder_id} spawned successfully")
 
 
-def get_mode_duration(preferences: HealthReminderPreferences, mode: str) -> timedelta:
+def get_mode_duration_ms(preferences: HealthReminderPreferences, mode: str) -> int:
     if mode == "sit":
-        return timedelta(minutes=preferences.sit_duration)
+        return preferences.sit_duration * 60 * 1000
     if mode == "stand":
-        return timedelta(minutes=preferences.stand_duration)
+        return preferences.stand_duration * 60 * 1000
     raise InvalidModeException(mode)
 
 
@@ -685,6 +704,12 @@ async def db_complete_reminder(db: AsyncDatabase, reminder_id: str):
 
 async def create_timer(app: FastAPI, timestamp: datetime) -> str:
     return await app.timer_api.create_timer({"trigger_timestamp": str(timestamp)})
+
+
+async def get_timer_timestamp(app: FastAPI, timer_id: str) -> datetime:
+    timer = await app.timer_api.get_timer(timer_id)
+    timestamp = timer["trigger_timestamp"]
+    return datetime_parse(timestamp)
 
 
 async def delete_timer(app: FastAPI, timer_id: str):

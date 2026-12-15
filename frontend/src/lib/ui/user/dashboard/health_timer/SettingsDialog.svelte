@@ -92,7 +92,7 @@
 									id="auto-warning"
 									type="number"
 									disabled={!editingPreferences!.isEnabled || !editingPreferences!.isAutomatic}
-									bind:value={editingPreferences!.warningDuration}
+									bind:value={editingPreferences!.warningDurationS}
 								/>
 								<p>seconds</p>
 							</div>

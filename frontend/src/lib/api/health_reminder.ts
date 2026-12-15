@@ -4,26 +4,47 @@ export type HealthReminderPreferences = {
     isEnabled: boolean;
     sitDuration: number;
     standDuration: number;
-    warningDuration: number;
+    warningDurationS: number;
     mainSittingProfileId: string | null;
     mainStandingProfileId: string | null;
     middleDeskHeightThreshold: number | null;
     isAutomatic: boolean;
 };
 
+export type HealthReminderPreferencesJson = {
+    _id: string;
+    user_id: string;
+    is_enabled: boolean;
+    sit_duration: number;
+    stand_duration: number;
+    warning_duration_s: number;
+    main_sitting_profile_id: string | null;
+    main_standing_profile_id: string | null;
+    middle_desk_height_threshold: number | null;
+    is_automatic: boolean;
+};
+
 export type HealthReminderPreferencesUpdate = {
     isEnabled: boolean;
     sitDuration: number;
     standDuration: number;
-    warningDuration: number;
+    warningDurationS: number;
     isAutomatic: boolean;
+};
+
+export type HealthReminderPreferencesUpdateJson = {
+    is_enabled: boolean;
+    sit_duration: number;
+    stand_duration: number;
+    warning_duration_s: number;
+    is_automatic: boolean;
 };
 
 export type HealthReminder = {
     id: string;
     deskSessionId: string;
     startedAt: string;
-    endsAt: string;
+    timeDurationMs: number;
     timeElapsedBeforePauseMs: number;
     isPaused: boolean;
     isAwayPaused: boolean;
@@ -31,22 +52,62 @@ export type HealthReminder = {
     nextProfileName: string;
 };
 
+export type HealthReminderJson = {
+    _id: string;
+    desk_session_id: string;
+    started_at: string;
+    time_duration_ms: number;
+    time_elapsed_before_pause_ms: number;
+    is_paused: boolean;
+    is_away_paused: boolean;
+    is_user_paused: boolean;
+    next_profile_name: string;
+};
+
+function deserializeHealthReminderPreferences(o: HealthReminderPreferencesJson): HealthReminderPreferences {
+    return {
+        id: o._id,
+        userId: o.user_id,
+        isEnabled: o.is_enabled,
+        sitDuration: o.sit_duration,
+        standDuration: o.stand_duration,
+        warningDurationS: o.warning_duration_s,
+        mainSittingProfileId: o.main_sitting_profile_id,
+        mainStandingProfileId: o.main_standing_profile_id,
+        middleDeskHeightThreshold: o.middle_desk_height_threshold,
+        isAutomatic: o.is_automatic
+    }
+}
+
+function serializeHealthReminderPreferencesUpdate(o: HealthReminderPreferencesUpdate): HealthReminderPreferencesUpdateJson {
+    return {
+        is_enabled: o.isEnabled,
+        sit_duration: o.sitDuration,
+        stand_duration: o.standDuration,
+        warning_duration_s: o.warningDurationS,
+        is_automatic: o.isAutomatic
+    }
+}
+
+function deserializeHealthReminder(o: HealthReminderJson): HealthReminder {
+    return {
+        id: o._id,
+        deskSessionId: o.desk_session_id,
+        startedAt: o.started_at,
+        timeDurationMs: o.time_duration_ms,
+        timeElapsedBeforePauseMs: o.time_elapsed_before_pause_ms,
+        isPaused: o.is_paused,
+        isAwayPaused: o.is_away_paused,
+        isUserPaused: o.is_user_paused,
+        nextProfileName: o.next_profile_name
+    }
+}
+
 export async function getHealthReminderPreferences(): Promise<HealthReminderPreferences> {
-    const preferences = {
-        id: '123123',
-        userId: 'current',
-        isEnabled: true,
-        sitDuration: 20,
-        standDuration: 30,
-        warningDuration: 60,
-        mainSittingProfileId: "1",
-        mainStandingProfileId: "2",
-        middleDeskHeightThreshold: null,
-        isAutomatic: true
-    };
-    return new Promise((resolve) => {
-        resolve(preferences)
-    });
+    const res = await fetch(`/api/health-reminder/preferences/user`);
+    const json = await res.json();
+    const preferences = deserializeHealthReminderPreferences(json);
+    return preferences;
 }
 
 export async function updateHealthReminderPreferences(preferences: HealthReminderPreferences): Promise<HealthReminderPreferences> {
@@ -54,29 +115,28 @@ export async function updateHealthReminderPreferences(preferences: HealthReminde
         isEnabled: preferences.isEnabled,
         sitDuration: preferences.sitDuration,
         standDuration: preferences.standDuration,
-        warningDuration: preferences.warningDuration,
+        warningDurationS: preferences.warningDurationS,
         isAutomatic: preferences.isAutomatic
     };
-    return new Promise((resolve) => {
-        resolve(preferences)
-    });
+    const updateSerialized = serializeHealthReminderPreferencesUpdate(updateBody)
+    const res = await fetch(
+        `/api/health-reminder/preferences/user`,
+        {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updateSerialized),
+        }
+    );
+    const json = await res.json();
+    const newPreferences = deserializeHealthReminderPreferences(json);
+    return newPreferences;
 }
 
 export async function getActiveUserHealthReminder(): Promise<HealthReminder> {
-    const reminder = {
-        id: "123123",
-        deskSessionId: "456789",
-        startedAt: "2026-12-14T14:26:49.667863Z",
-        endsAt: "2026-12-14T15:26:49.667863Z",
-        timeElapsedBeforePauseMs: 0,
-        isPaused: false,
-        isAwayPaused: false,
-        isUserPaused: false,
-        nextProfileName: "Sitting"
-    };
-    return new Promise((resolve) => {
-        resolve(reminder)
-    });
+    const res = await fetch(`/api/health-reminder/reminders/user`);
+    const json = await res.json();
+    const healthReminder = deserializeHealthReminder(json);
+    return healthReminder;
 }
 
 export async function cancelHealthReminder(id: string): Promise<void> {
@@ -90,8 +150,8 @@ export async function pauseHealthReminder(id: string, isPaused: boolean): Promis
         id: "123123",
         deskSessionId: "456789",
         startedAt: "2026-12-15T14:26:49.667863Z",
-        endsAt: "2026-12-15T15:26:49.667863Z",
-        timeElapsedBeforePauseMs: 300000,
+        timeDurationMs: 60 * 60 * 1000,
+        timeElapsedBeforePauseMs: 300_000,
         isPaused: true,
         isAwayPaused: false,
         isUserPaused: true,
@@ -107,7 +167,7 @@ export async function extendHealthReminder(id: string, durationS: number): Promi
         id: "123123",
         deskSessionId: "456789",
         startedAt: "2026-12-15T14:26:49.667863Z",
-        endsAt: "2026-12-15T15:31:49.667863Z",
+        timeDurationMs: 60 * 60 * 1000,
         timeElapsedBeforePauseMs: 0,
         isPaused: false,
         isAwayPaused: false,

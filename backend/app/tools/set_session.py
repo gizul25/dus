@@ -96,7 +96,7 @@ class Script:
         pprint(sessions)
 
         session = await self.user_desk_session_api.check_in(
-            "45cd216d-9eab-4e29-b354-4d5f6640016b"
+            "15cbcbf9-fdce-48ff-843d-f8609e063870"
         )
         pprint(session)
 
@@ -163,8 +163,8 @@ class Script:
         pprint(me)
         user_id = me["id"]
 
-        preferences["main_sitting_profile_id"] = "8ebf438d-9d95-4a19-aeb7-5fe1b54a264e"
-        preferences["main_standing_profile_id"] = "dfe095af-7cd4-44fd-910b-24143e884ff3"
+        preferences["main_sitting_profile_id"] = "31c310cf-b806-4d7d-9351-8c3a2df425c6"
+        preferences["main_standing_profile_id"] = "d4653a6d-659f-47a9-82c7-f79bb027b7f3"
         res = await self.health_reminder_api.update_health_reminder_preferences_service(
             user_id, preferences
         )
@@ -176,8 +176,8 @@ class Script:
     async def _health_start(self):
         res = await self.health_reminder_api.create_health_reminder(
             {
-                "session_id": "8a6165b6-5bcb-400f-b152-301c239d02b2",
-                "desk_id": "45cd216d-9eab-4e29-b354-4d5f6640016b",
+                "session_id": "d22abd29-ad1d-4e79-b172-1346a94b8ceb",
+                "desk_id": "15cbcbf9-fdce-48ff-843d-f8609e063870",
                 "user_id": "admin-user",
             }
         )
@@ -188,8 +188,10 @@ async def run():
     script = Script()
     await script.init()
 
+    # await script._desk_profiles_init()
     # await script._health_preferences()
     await script._health_start()
+    # await script._desk_checkin()
 
 
 asyncio.run(run())
