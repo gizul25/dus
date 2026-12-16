@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
-	import IssuesTab from '#lib/ui/admin/IssuesTab.svelte';
+	import IssuesTab from '#lib/ui/user/issues/composition/DeskIssuesPage.svelte';
 	import MapTab from '#lib/ui/admin/MapTab.svelte';
 	import InfoTab from '#lib/ui/user/info_tab/InfoTab.svelte';
 
