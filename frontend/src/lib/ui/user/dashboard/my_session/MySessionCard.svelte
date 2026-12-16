@@ -3,6 +3,7 @@
 	import Button from '#lib/components/ui/button/button.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import Separator from '#lib/components/ui/separator/separator.svelte';
+	import { timeDiffFormattedString } from '#lib/time_utils.ts';
 	import AvailabilitySelect from './AvailabilitySelect.svelte';
 	import CheckInDialog from './CheckInDialog.svelte';
 
@@ -19,19 +20,7 @@
 		const startDate = new Date(deskSession.started_at + 'Z');
 		const dateNow = new Date();
 		const diffDateMs = dateNow - startDate;
-		const newSessionTime = {
-			seconds: Math.floor(diffDateMs / 1000) % 60,
-			minutes: Math.floor(diffDateMs / 1000 / 60) % 60,
-			hours: Math.floor(diffDateMs / 1000 / 60 / 60)
-		};
-		newSessionTime.seconds = newSessionTime.seconds.toString().padStart(2, '0');
-		newSessionTime.minutes = newSessionTime.minutes.toString().padStart(2, '0');
-		newSessionTime.hours = newSessionTime.hours > 0 ? newSessionTime.hours.toString() : null;
-		const newSessionTimeStr =
-			newSessionTime.hours > 0
-				? `${newSessionTime.hours}:${newSessionTime.minutes}:${newSessionTime.seconds}`
-				: `${newSessionTime.minutes}:${newSessionTime.seconds}`;
-		sessionTimeStr = newSessionTimeStr;
+		sessionTimeStr = timeDiffFormattedString(diffDateMs);
 	}
 
 	async function setDeskStatus(newDeskStatus) {

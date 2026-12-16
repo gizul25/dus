@@ -4,10 +4,27 @@
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
+	import type { DeskProfileChange } from '#lib/api/desk_profile.ts';
 
-    let { profile, open = $bindable() } = $props();
+	let { profile, open = $bindable(), requestUpdateProfile } = $props();
+
+	let editingProfile: DeskProfileChange | null = $state(null);
+	let isDefault = $state(false);
+
+	$effect(() => {
+		if (open) {
+			editingProfile = {
+				name: profile.name,
+				deskHeightMm: profile.deskHeightMm
+			};
+			isDefault = profile.isDefault;
+		}
+	});
+
 	async function onSubmit() {
-        // change profile
+		console.log('profile', profile)
+		await requestUpdateProfile(profile.id, editingProfile!);
+		open = false;
 	}
 </script>
 
@@ -18,14 +35,23 @@
 				<Dialog.Title>Edit profile</Dialog.Title>
 			</Dialog.Header>
 			<Field.Group>
-				<Field.Field>
-					<Label for="profile-name">Profile name</Label>
-					<Input placeholder={profile.name} id="profile-name" type="string" disabled={profile.isDefault} />
-				</Field.Field>
-				<Field.Field>
-					<Label for="profile-height">Profile height</Label>
-					<Input id="profile-height" type="number" />
-				</Field.Field>
+				{#if editingProfile !== null}
+					<Field.Field>
+						<Label for="profile-name">Profile name</Label>
+						<Input
+							id="profile-name"
+							type="string"
+							disabled={isDefault}
+							bind:value={editingProfile!.name}
+						/>
+					</Field.Field>
+					<Field.Field>
+						<Label for="profile-height">Profile height (in mm)</Label>
+						<Input id="profile-height" type="number" bind:value={editingProfile!.deskHeightMm} />
+					</Field.Field>
+				{:else}
+					<p>Loading...</p>
+				{/if}
 			</Field.Group>
 			<Dialog.Footer>
 				<Dialog.Close type="button" class={buttonVariants({ variant: 'outline' })}>
