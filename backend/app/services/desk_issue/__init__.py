@@ -1,12 +1,9 @@
 import json
 import logging
-import os
 from typing import Annotated
-from urllib.parse import quote
 
-import httpx
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from fastapi.encoders import jsonable_encoder
 
 from ...dependencies import get_current_user
@@ -25,8 +22,8 @@ class DeskIssueIntegrationReal(DeskIssueIntegration):
         self.app = app
 
     async def notify_user(self, user_id: str, message: dict):
-        response = await self.app.desk_issue_http_client.post(
-            f'{self.app.websocket_service_url}/multicast/{quote(user_id, safe="")}',
+        response = await self.app.http_client.post(
+            f'{self.app.ws_hostname}/multicast/{user_id}',
             json=json.dumps(message),
         )
         if response.status_code == status.HTTP_404_NOT_FOUND:
@@ -42,8 +39,8 @@ class DeskIssueCreate(BaseModel):
 
 
 class DeskIssueUpdate(BaseModel):
-    desk_id: str | None = None
-    severity: DeskIssueSeverity | None = None
+    desk_id: str = Field(default=None)
+    severity: DeskIssueSeverity = Field(default=None)
     error_code: int | None = None
     title: str | None = None
     description: str | None = None
@@ -137,16 +134,6 @@ def update_desk_issue(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail='At least one issue field must be provided',
         )
-    if 'desk_id' in changes and changes['desk_id'] is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail='desk_id cannot be null',
-        )
-    if 'severity' in changes and changes['severity'] is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail='severity cannot be null',
-        )
     if not is_admin and set(changes) - {'title', 'description'}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -174,8 +161,6 @@ async def resolve_desk_issue(
 
 
 async def lifespan_start(app):
-    app.websocket_service_url = os.environ['WEBSOCKET_SERVICE_URL'].rstrip('/')
-    app.desk_issue_http_client = httpx.AsyncClient(timeout=3)
     app.db.desk_issues.create_index([('created_at', -1)])
     app.db.desk_issues.create_index('desk_id')
     app.db.desk_issues.create_index('reporter_user_id')
@@ -187,5 +172,3 @@ async def lifespan_start(app):
 
 async def lifespan_stop(app):
     app.desk_issue_service = None
-    await app.desk_issue_http_client.aclose()
-    app.desk_issue_http_client = None
