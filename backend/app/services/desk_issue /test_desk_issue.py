@@ -3,7 +3,7 @@ import os
 import pytest
 from pymongo import MongoClient
 
-from .desk_issue import DeskIssueService
+from .desk_issue import DeskIssueIntegration, DeskIssueService
 
 
 @pytest.fixture
@@ -36,7 +36,7 @@ def test_setup():
         yield db, integration, DeskIssueService(db, integration)
 
 
-class MockIntegration:
+class MockIntegration(DeskIssueIntegration):
     def __init__(self):
         self.notifications = []
 
