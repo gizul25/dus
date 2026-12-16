@@ -6,6 +6,8 @@
 	import FilterSelector from '../chrome/FilterSelector.svelte';
 	import EditToolbar from '../chrome/EditToolbar.svelte';
 	import FloorPopup from '../chrome/FloorPopup.svelte';
+	import SearchBar from '../chrome/SearchBar.svelte';
+	import SaveIndicator from '../chrome/SaveIndicator.svelte';
 	import { mapStore } from '../store/map.svelte';
 	import { viewStore } from '../store/view.svelte';
 	import { computeContentBounds } from '../contentBounds';
@@ -24,51 +26,68 @@
 		if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
 			e.preventDefault();
 			mapStore.undo();
-			return;
-		} 
-		if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
+		} else if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
 			e.preventDefault();
 			mapStore.redo();
-			return;
-		} 
-		if (e.key === 'Escape') {
+		} else if (e.key === 'Escape') {
 			if (viewStore.floorPopupOpen) {
 				viewStore.closeFloorPopup();
 			} else {
 				viewStore.clear();
 			}
-			return;
-		} 
-		if (e.key === 'Delete' || e.key === 'Backspace') {
+		} else if (e.key === 'Delete' || e.key === 'Backspace') {
 			if (viewStore.selectedDeskId) {
 				e.preventDefault();
 				mapStore.removeDesk(viewStore.selectedDeskId);
-				return;
-			} 
-			if (viewStore.selectedRoomId) {
+			} else if (viewStore.selectedRoomId) {
 				e.preventDefault();
 				mapStore.removeRoom(viewStore.selectedRoomId);
-				return;
 			}
 		}
 	}
 
+	function onVisibility() {
+		if (document.visibilityState === 'hidden' && mapStore.dirty) {
+			mapStore.flushSave();
+		}
+	}
+
 	onMount(() => {
+		mapStore.load();
 		window.addEventListener('keydown', onKey);
-		return () => window.removeEventListener('keydown', onKey);
+		document.addEventListener('visibilitychange', onVisibility);
+		return () => {
+			window.removeEventListener('keydown', onKey);
+			document.removeEventListener('visibilitychange', onVisibility);
+		};
 	});
 </script>
 
 <div class="flex h-full flex-col gap-3">
 	<div class="flex flex-wrap items-start justify-between gap-3">
 		<div class="flex flex-col gap-2">
-			<FilterSelector />
+			<div class="flex flex-wrap items-start gap-2">
+				<FilterSelector />
+				<SearchBar />
+			</div>
 			<EditToolbar />
 		</div>
-		<FloorSwitcher />
+		<div class="flex flex-col items-end gap-2">
+			<FloorSwitcher />
+			<SaveIndicator />
+		</div>
 	</div>
+
 	<div class="relative flex-1 overflow-hidden rounded-lg border border-border bg-card">
-		{#if mapStore.currentFloor}
+		{#if mapStore.loading && mapStore.floors.length === 0}
+			<div class="flex h-full items-center justify-center text-sm text-muted-foreground">
+				Loading map…
+			</div>
+		{:else if mapStore.error && mapStore.floors.length === 0}
+			<div class="flex h-full items-center justify-center text-sm text-destructive">
+				{mapStore.error}
+			</div>
+		{:else if mapStore.currentFloor}
 			<MapViewport
 				defaultScale={0.8}
 				{focusBounds}
@@ -115,11 +134,7 @@
 		role="presentation"
 		onclick={() => viewStore.closeFloorPopup()}
 	>
-		<div
-			data-interactive
-			role="presentation"
-			onclick={(e) => e.stopPropagation()}
-		>
+		<div data-interactive role="presentation" onclick={(e) => e.stopPropagation()}>
 			<FloorPopup
 				floor={mapStore.currentFloor}
 				canDelete={mapStore.floors.length > 1}

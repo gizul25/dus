@@ -4,9 +4,11 @@
 	import MapStage from '../rendering/MapStage.svelte';
 	import FloorSwitcher from '../chrome/FloorSwitcher.svelte';
 	import FilterSelector from '../chrome/FilterSelector.svelte';
+	import SearchBar from '../chrome/SearchBar.svelte';
 	import { mapStore } from '../store/map.svelte';
 	import { viewStore } from '../store/view.svelte';
 	import { computeContentBounds } from '../contentBounds';
+	import { POLL_MS } from '../constants';
 
 	const focusBounds = $derived(computeContentBounds(mapStore.currentFloor));
 
@@ -17,19 +19,37 @@
 	}
 
 	onMount(() => {
+		mapStore.load();
 		window.addEventListener('keydown', onKey);
-		return () => window.removeEventListener('keydown', onKey);
+		const interval = setInterval(() => {
+			if (document.visibilityState === 'visible') mapStore.load();
+		}, POLL_MS);
+		return () => {
+			window.removeEventListener('keydown', onKey);
+			clearInterval(interval);
+		};
 	});
 </script>
 
 <div class="flex h-full flex-col gap-3">
 	<div class="flex flex-wrap items-start justify-between gap-3">
-		<FilterSelector />
+		<div class="flex flex-wrap items-start gap-2">
+			<FilterSelector />
+			<SearchBar />
+		</div>
 		<FloorSwitcher />
 	</div>
 
 	<div class="relative flex-1 overflow-hidden rounded-lg border border-border bg-card">
-		{#if mapStore.currentFloor}
+		{#if mapStore.loading && mapStore.floors.length === 0}
+			<div class="flex h-full items-center justify-center text-sm text-muted-foreground">
+				Loading map…
+			</div>
+		{:else if mapStore.error && mapStore.floors.length === 0}
+			<div class="flex h-full items-center justify-center text-sm text-destructive">
+				{mapStore.error}
+			</div>
+		{:else if mapStore.currentFloor}
 			<MapViewport defaultScale="fit" {focusBounds} showGrid={false}>
 				{#key mapStore.currentFloorId}
 					<MapStage

@@ -282,8 +282,9 @@
 		>
 			<DeskPopup
 				desk={deskForPopup}
-				editable={mode === 'edit'}
+				editable={mode === 'edit' && deskForPopup.online}
 				onRotate={(deg) => onDeskUpdate(deskForPopup.id, { rotation: deg })}
+				onChairsChange={(chairs) => onDeskUpdate(deskForPopup.id, { chairs })}
 				onDelete={() => onDeskRemove(deskForPopup.id)}
 				onClose={onEmptyClick}
 			/>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as Card from '#lib/components/ui/card';
-	import { Button } from '#lib/components/ui/button';
+	import Button from '#lib/components/ui/button/button.svelte';
 	import type { Floor } from '../types';
 
 	interface Props {
@@ -16,9 +16,13 @@
 
 	let draftName = $state(floor.name);
 
+	const canReset = $derived(floor.rooms.length > 0 || floor.desks.length > 0);
+
 	function commitName() {
 		const v = draftName.trim();
-		if (v && v !== floor.name) onRename(v);
+		if (v && v !== floor.name) {
+			onRename(v);
+		}
 	}
 
 	function handleReset() {
@@ -28,7 +32,9 @@
 	}
 
 	function handleDelete() {
-		if (!canDelete) return;
+		if (!canDelete) {
+			return;
+		}
 		if (confirm(`Delete "${floor.name}"? You can undo with Ctrl+Z.`)) {
 			onDelete();
 		}
@@ -41,6 +47,7 @@
 			<Card.Title class="text-sm">Floor settings</Card.Title>
 			<button
 				type="button"
+				data-no-drag
 				class="-mr-1 -mt-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
 				onclick={onClose}
 				aria-label="Close"
@@ -70,9 +77,11 @@
 		</p>
 
 		<div class="flex flex-col gap-1.5 pt-1">
-			<Button size="sm" variant="outline" onclick={handleReset}>
-				Reset to empty
-			</Button>
+			{#if canReset}
+				<Button size="sm" variant="outline" onclick={handleReset}>
+					Reset to empty
+				</Button>
+			{/if}
 			<Button
 				size="sm"
 				variant="destructive"
