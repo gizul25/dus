@@ -36,7 +36,6 @@ def today_seconds_ago(seconds: float) -> datetime:
 def seed() -> None:
     env_list: list[dict] = []
     for desk in desks:
-        print(desk["_id"])
         for i in range(100, 1, -1):
             data: dict = {
                 "desk_id": desk["_id"],
@@ -46,7 +45,6 @@ def seed() -> None:
                 "temperature": 16 + round(random.random() * 8),
             }
             env_list.append(data)
-    print(env_list)
     db["env_data"].insert_many(env_list)
 
 seed()
