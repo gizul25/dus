@@ -119,10 +119,11 @@ def list_sessions(request: Request, offset: int = 0, limit: int = 100):
 def get_user_session(
     user_id: str,
     request: Request,
-    current_user: dict = Depends(get_current_user),
+    # current_user: dict = Depends(get_current_user),
 ):
-    if str(current_user["_id"]) != user_id and current_user.get("role") != "admin":
-        raise HTTPException(403, "Cannot view another user's session")
+    # TODO: return auth once service auth is implemented
+    # if str(current_user["_id"]) != user_id and current_user.get("role") != "admin":
+    #     raise HTTPException(403, "Cannot view another user's session")
     return get_open_session_for_user(request.app.db, user_id)
 
 
@@ -139,13 +140,14 @@ def get_req_desk_statuses(
 def get_session(
     session_id: str,
     request: Request,
-    current_user: dict = Depends(get_current_user),
+    # current_user: dict = Depends(get_current_user),
 ):
     s = request.app.db.desk_sessions.find_one({"_id": session_id})
     if s is None:
         raise HTTPException(404, "Session not found")
-    if str(current_user["_id"]) != s["user_id"] and current_user.get("role") != "admin":
-        raise HTTPException(403, "Cannot view another user's session")
+    # TODO: return auth once service auth is implemented
+    # if str(current_user["_id"]) != s["user_id"] and current_user.get("role") != "admin":
+    #     raise HTTPException(403, "Cannot view another user's session")
     return s
 
 

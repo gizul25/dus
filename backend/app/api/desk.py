@@ -7,12 +7,12 @@ from .common import InvalidAPIResponseException
 logger = logging.getLogger(__name__)
 
 
-class DeskProfileAPI:
+class DeskAPI:
     def __init__(self, hostname: str, client: AsyncClient):
-        self._base_url = f"{hostname}/desk-profiles"
+        self._base_url = f"{hostname}/desks"
         self._client = client
 
-    async def get_desk_profiles(
+    async def get_desks(
         self, offset: int | None = None, limit: int | None = None
     ) -> list[dict]:
         try:
@@ -30,9 +30,9 @@ class DeskProfileAPI:
             logger.error(f"Read timeout on URL: {e.request.url}")
             raise
 
-    async def get_desk_profile(self, profile_id: str) -> dict:
+    async def get_desk(self, id: str) -> dict:
         try:
-            res = await self._client.get(f"{self._base_url}/{profile_id}")
+            res = await self._client.get(f"{self._base_url}/{id}")
             if res.status_code != 200:
                 raise InvalidAPIResponseException(res, 200)
             return res.json()
@@ -40,7 +40,7 @@ class DeskProfileAPI:
             logger.error(f"Read timeout on URL: {e.request.url}")
             raise
 
-    async def create_desk_profile(self, req: dict) -> str:
+    async def create_desk(self, req: dict) -> dict:
         try:
             res = await self._client.post(f"{self._base_url}/", json=req)
             if res.status_code != 201:
@@ -50,9 +50,9 @@ class DeskProfileAPI:
             logger.error(f"Read timeout on URL: {e.request.url}")
             raise
 
-    async def update_desk_profile(self, profile_id: str, req: dict) -> dict:
+    async def update_desk(self, id: str, req: dict) -> dict:
         try:
-            res = await self._client.post(f"{self._base_url}/{profile_id}", json=req)
+            res = await self._client.put(f"{self._base_url}/{id}", json=req)
             if res.status_code != 200:
                 raise InvalidAPIResponseException(res, 200)
             return res.json()
@@ -60,9 +60,37 @@ class DeskProfileAPI:
             logger.error(f"Read timeout on URL: {e.request.url}")
             raise
 
-    async def delete_desk_profile(self, profile_id: str):
+    async def delete_desk(self, id: str):
         try:
-            res = await self._client.delete(f"{self._base_url}/{profile_id}")
+            res = await self._client.delete(f"{self._base_url}/{id}")
+            if res.status_code != 204:
+                raise InvalidAPIResponseException(res, 204)
+            return res.json()
+        except ReadTimeout as e:
+            logger.error(f"Read timeout on URL: {e.request.url}")
+            raise
+
+    async def set_desired_desk_height(
+        self, id: str, desired_desk_height_mm: int | None
+    ):
+        try:
+            res = await self._client.put(
+                f"{self._base_url}/{id}/desired_desk_height",
+                data=desired_desk_height_mm,
+            )
+            if res.status_code != 204:
+                raise InvalidAPIResponseException(res, 204)
+            return res.json()
+        except ReadTimeout as e:
+            logger.error(f"Read timeout on URL: {e.request.url}")
+            raise
+
+    async def set_desired_desk_profile(self, id: str, desired_desk_profile_id: str):
+        try:
+            res = await self._client.put(
+                f"{self._base_url}/{id}/desired_desk_profile",
+                data=desired_desk_profile_id,
+            )
             if res.status_code != 204:
                 raise InvalidAPIResponseException(res, 204)
             return res.json()
