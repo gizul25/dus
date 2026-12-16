@@ -21,6 +21,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from ...dependencies import get_current_admin, get_current_user
 from ..kafka import kafka_consumer_add
 from ..task_handler import TaskHandler
+from ...api import InvalidAPIResponseException
 
 logger = logging.getLogger(__name__)
 
@@ -389,8 +390,10 @@ async def on_next_reminder_timer_triggered(app: FastAPI, reminder: HealthReminde
         await send_notification(
             app,
             reminder.user_id,
-            "automatic_reminder_warning",
-            {"message": f"Switching desk profile to {next_profile_name} profile."},
+            {
+                "ty": "automatic_reminder_warning",
+                "message": f"Switching desk profile to {next_profile_name} profile.",
+            },
         )
 
         desk_id = await get_desk_session_desk_id(app, reminder.desk_session_id)
@@ -402,8 +405,10 @@ async def on_next_reminder_timer_triggered(app: FastAPI, reminder: HealthReminde
         await send_notification(
             app,
             reminder.user_id,
-            "manual_reminder",
-            {"message": f"Your health reminder time has passed. Time to {action}!"},
+            {
+                "ty": "manual_reminder",
+                "message": f"Your health reminder time has passed. Time to {action}!",
+            },
         )
 
     await _delete_timers(app, reminder)
@@ -421,9 +426,9 @@ async def on_automatic_warning_timer_triggered(app: FastAPI, reminder: HealthRem
     await send_notification(
         app,
         reminder.user_id,
-        "automatic_reminder_warning",
         {
-            "message": f"Desk will automatically switch to {next_profile_name} profile in {preferences.warning_duration_s} seconds."
+            "ty": "automatic_reminder_warning",
+            "message": f"Desk will automatically switch to {next_profile_name} profile in {preferences.warning_duration_s} seconds.",
         },
     )
 
@@ -681,8 +686,9 @@ async def db_get_reminder(db: AsyncDatabase, reminder_id: str) -> HealthReminder
 async def db_get_active_user_health_reminder(
     db: AsyncDatabase, user_id: str
 ) -> HealthReminder | None:
-    # TODO
-    reminder = await db.health_reminders.find_one({"user_id": user_id})
+    reminder = await db.health_reminders.find_one(
+        {"user_id": user_id, "is_active": True}
+    )
     if not reminder:
         return
     reminder = HealthReminder(**reminder)
@@ -744,6 +750,20 @@ async def db_set_timers(db: AsyncDatabase, reminder: HealthReminder):
     )
 
 
+# Clears timers and sets is_active to False
+async def db_complete_reminder(db: AsyncDatabase, reminder_id: str):
+    await db.health_reminders.update_one(
+        {"_id": reminder_id},
+        {
+            "$set": {
+                "is_active": False,
+                "next_reminder_timer_id": None,
+                "automatic_warning_timer_id": None,
+            }
+        },
+    )
+
+
 async def db_set_automatic_warning_timer(
     db: AsyncDatabase, reminder_id: str, timer_id: str
 ):
@@ -784,20 +804,6 @@ async def db_update_next_reminder_timer(
     )
 
 
-# Clears timers and sets is_active to False
-async def db_complete_reminder(db: AsyncDatabase, reminder_id: str):
-    await db.health_reminders.update_one(
-        {"_id": reminder_id},
-        {
-            "$set": {
-                "is_active": False,
-                "next_reminder_timer_id": None,
-                "automatic_warning_timer_id": None,
-            }
-        },
-    )
-
-
 async def create_timer(app: FastAPI, timestamp: datetime) -> str:
     return await app.timer_api.create_timer({"trigger_timestamp": str(timestamp)})
 
@@ -809,7 +815,13 @@ async def get_timer_timestamp(app: FastAPI, timer_id: str) -> datetime:
 
 
 async def delete_timer(app: FastAPI, timer_id: str):
-    await app.timer_api.delete_timer(timer_id)
+    try:
+        await app.timer_api.delete_timer(timer_id)
+    except InvalidAPIResponseException as e:
+        if e.res.status_code == 404:
+            logger.warning(f"Failed to delete timer {timer_id} as it was not found.")
+            return
+        raise
 
 
 async def get_desk_session_user_id(app: FastAPI, desk_session_id: str) -> str:
@@ -825,15 +837,15 @@ async def get_desk_session_desk_id(app: FastAPI, desk_session_id: str) -> str:
 async def get_timer_data(app: FastAPI, timer_id: str) -> (str, HealthReminder):
     reminder = await db_get_reminder_from_timer(app.db_async, timer_id)
 
-    if reminder["next_reminder_timer_id"] == timer_id:
+    if reminder.next_reminder_timer_id == timer_id:
         return "reminder", reminder
-    if reminder["automatic_warning_timer_id"] == timer_id:
+    if reminder.automatic_warning_timer_id == timer_id:
         return "warning", reminder
 
 
-async def send_notification(app: FastAPI, user_id: str, ty: str, body: dict):
-    await app.websocket_api.send_multicast_websocket_json(
-        user_id, {"ty": "notification", "notification_ty": ty, "body": body}
+async def send_notification(app: FastAPI, user_id: str, body: dict):
+    await app.websocket_api.send_multicast_message_json(
+        user_id, {"ty": "notification", "body": body}
     )
 
 

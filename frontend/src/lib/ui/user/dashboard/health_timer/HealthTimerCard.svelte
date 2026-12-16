@@ -5,6 +5,7 @@
 	import Timer from './Timer.svelte';
 	import SettingsDialog from './SettingsDialog.svelte';
 	import {
+		cancelHealthReminder,
 		extendHealthReminder,
 		getActiveUserHealthReminder,
 		pauseHealthReminder,
@@ -30,6 +31,11 @@
 	async function requestPause(isUserPaused: boolean) {
 		reminder = await pauseHealthReminder(reminder!.id, isUserPaused);
 	}
+
+	async function resetTimer() {
+		await cancelHealthReminder(reminder!.id);
+		reminder = null;
+	}
 </script>
 
 <Card.Root class="h-full gap-2 py-2">
@@ -51,7 +57,10 @@
 	</Card.Content>
 	<Card.Footer class="justify-center p-2">
 		{#if isCheckedIn && reminder != null}
-			<Button variant="outline" onclick={() => extendTimer(5 * 60)}>+ 5 min</Button>
+			<div class="flex gap-2">
+				<Button variant="outline" onclick={() => extendTimer(5 * 60)}>+ 5 min</Button>
+				<Button variant="outline" onclick={() => resetTimer()}>Reset</Button>
+			</div>
 		{:else if isCheckedIn}
 			<p class="p-2">Health reminder timer is inactive.</p>
 		{:else}

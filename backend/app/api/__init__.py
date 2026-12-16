@@ -1,3 +1,5 @@
+from .common import InvalidAPIResponseException
+
 from .auth import AuthAPI
 from .desk import DeskAPI
 from .desk_data_ingestion import DeskDataIngestionAPI

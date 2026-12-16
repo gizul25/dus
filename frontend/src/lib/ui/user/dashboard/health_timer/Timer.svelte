@@ -39,15 +39,15 @@
 			passedMs = reminder.timeDurationMs;
 		}
 		let dateTimeDiff = Math.max(0, reminder.timeDurationMs - passedMs);
-		console.log({
-			'!reminder.isPaused': !reminder.isPaused,
-			'reminder.timeElapsedBeforePauseMs': reminder.timeElapsedBeforePauseMs,
-			passedMs: passedMs,
-			'reminder.timeDurationMs': reminder.timeDurationMs,
-			dateTimeDiff: dateTimeDiff,
-			'dateNow - lastUnpausedDate': (dateNow - lastUnpausedDate),
-			'reminder.lastUnpausedAt': reminder.lastUnpausedAt
-		});
+		// console.log({
+		// 	'!reminder.isPaused': !reminder.isPaused,
+		// 	'reminder.timeElapsedBeforePauseMs': reminder.timeElapsedBeforePauseMs,
+		// 	passedMs: passedMs,
+		// 	'reminder.timeDurationMs': reminder.timeDurationMs,
+		// 	dateTimeDiff: dateTimeDiff,
+		// 	'dateNow - lastUnpausedDate': (dateNow - lastUnpausedDate),
+		// 	'reminder.lastUnpausedAt': reminder.lastUnpausedAt
+		// });
 
 		remainingPercentage = (1 - passedMs / reminder.timeDurationMs) * 100;
 		formattedTime = timeDiffFormattedString(dateTimeDiff);
