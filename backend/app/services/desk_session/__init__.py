@@ -14,10 +14,12 @@ from . import desk_sessions
 from .desk_sessions import (
     CheckInRequest,
     DeskSession,
+    DeskStatus,
     SessionConflict,
     SessionFinished,
     StatusUpdateRequest,
     end_session,
+    get_desk_statuses,
     get_open_session_for_desk,
     get_open_session_for_user,
     get_open_sessions_for_desk,
@@ -68,7 +70,9 @@ async def on_kafka_event(
 
             new_desk_height_mm = int(realtime_data["desk_height_mm"])
 
-            task_handler.create_task(on_desk_height_changed(app, desk_id, new_desk_height_mm))
+            task_handler.create_task(
+                on_desk_height_changed(app, desk_id, new_desk_height_mm)
+            )
 
 
 async def on_desk_height_changed(app: FastAPI, desk_id: str, new_desk_height_mm: int):
@@ -115,34 +119,35 @@ def list_sessions(request: Request, offset: int = 0, limit: int = 100):
 def get_user_session(
     user_id: str,
     request: Request,
-    current_user: dict = Depends(get_current_user),
+    # current_user: dict = Depends(get_current_user),
 ):
-    if str(current_user["_id"]) != user_id and current_user.get("role") != "admin":
-        raise HTTPException(403, "Cannot view another user's session")
+    # TODO: return auth once service auth is implemented
+    # if str(current_user["_id"]) != user_id and current_user.get("role") != "admin":
+    #     raise HTTPException(403, "Cannot view another user's session")
     return get_open_session_for_user(request.app.db, user_id)
 
 
 # TODO: add to design
 # TODO: consider auth
-@router.get("/desk/{desk_id}", response_model=DeskSession | None)
-def get_desk_open_session(
-    desk_id: str,
+@router.get("/desks/statuses", response_model=list[DeskStatus])
+def get_req_desk_statuses(
     request: Request,
 ):
-    return get_open_session_for_desk(request.app.db, desk_id)
+    return get_desk_statuses(request.app.db)
 
 
 @router.get("/{session_id}", response_model=DeskSession)
 def get_session(
     session_id: str,
     request: Request,
-    current_user: dict = Depends(get_current_user),
+    # current_user: dict = Depends(get_current_user),
 ):
     s = request.app.db.desk_sessions.find_one({"_id": session_id})
     if s is None:
         raise HTTPException(404, "Session not found")
-    if str(current_user["_id"]) != s["user_id"] and current_user.get("role") != "admin":
-        raise HTTPException(403, "Cannot view another user's session")
+    # TODO: return auth once service auth is implemented
+    # if str(current_user["_id"]) != s["user_id"] and current_user.get("role") != "admin":
+    #     raise HTTPException(403, "Cannot view another user's session")
     return s
 
 

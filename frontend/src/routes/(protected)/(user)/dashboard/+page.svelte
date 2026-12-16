@@ -6,6 +6,7 @@
 	import HeightControlCard from '#lib/ui/user/dashboard/height_control/HeightControlCard.svelte';
 	import MiniMapCard from '#lib/ui/user/dashboard/mini_map/MiniMapCard.svelte';
 	import MySessionCard from '#lib/ui/user/dashboard/my_session/MySessionCard.svelte';
+	import { toast } from 'svelte-sonner';
 	import type { PageProps } from '../../../$types';
 
 	let { data }: PageProps = $props();
@@ -27,13 +28,20 @@
 				const deskHeightMm = msg.new_desk_height_mm;
 				currentHeight = deskHeightMm / 10;
 			}
+			if (msg.ty === 'notification') {
+				console.log('notification', msg);
+				toast(msg.body.message);
+			}
 		};
 	});
 
-	async function updateDeskSession() {
-		console.log('data', data);
-		const userId = data.user.id;
-		deskSession = await getUserSession(userId);
+	async function updateDeskSession(fetchDeskSession = true) {
+		if (fetchDeskSession) {
+			console.log('data', data);
+			const userId = data.user.id;
+			deskSession = await getUserSession(userId);
+		}
+
 		console.log('deskSession', deskSession);
 		isCheckedIn = deskSession !== null;
 		if (deskSession?.id == null) {
@@ -56,8 +64,9 @@
 		ws!.send(text);
 	}
 
-	function onNewDeskSession(newDeskSession: DeskSession) {
-		deskSession = newDeskSession;
+	async function onNewDeskSession(newDeskSession: DeskSession) {
+		console.log('onNewDeskSession', newDeskSession);
+		await updateDeskSession(newDeskSession);
 	}
 </script>
 

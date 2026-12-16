@@ -2,8 +2,8 @@ import json
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
+from pymongo.asynchronous.database import AsyncDatabase
 
 from ...dependencies import get_current_user
 
@@ -13,6 +13,7 @@ router = APIRouter(prefix="/desk-profiles", tags=["desk_profile"])
 class DeskProfile(BaseModel):
     id: str = Field(alias="_id")
     user_id: str
+    is_default: bool
     name: str = Field(..., min_length=1)
     desk_height_mm: int = Field(..., gt=0)
 
@@ -20,6 +21,7 @@ class DeskProfile(BaseModel):
 class DeskProfileCreate(BaseModel):
     name: str = Field(..., min_length=1)
     desk_height_mm: int = Field(..., gt=0)
+    is_default: bool = False
 
 
 class DeskProfileUpdate(BaseModel):
@@ -57,6 +59,31 @@ async def get_desk_profile(
     return desk
 
 
+# TODO: auth
+@router.get("/user/{user_id}/{profile_id}", response_model=DeskProfile)
+async def get_user_desk_profile(user_id: str, profile_id: str, request: Request):
+    return await _get_desk_profile(request.app.db_async, profile_id, user_id)
+
+
+# TODO: auth
+@router.get("/any/{profile_id}", response_model=DeskProfile)
+async def get_any_desk_profile(profile_id: str, request: Request):
+    db = request.app.db_async
+    desk = await db.desk_profiles.find_one({"_id": profile_id})
+
+    if desk is None:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return desk
+
+
+async def _get_desk_profile(db: AsyncDatabase, profile_id: str, user_id: str) -> dict:
+    desk = await db.desk_profiles.find_one({"_id": profile_id, "user_id": user_id})
+
+    if desk is None:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return desk
+
+
 @router.post("/", status_code=201, response_model=str)
 async def create_desk_profile(
     request: Request,
@@ -68,6 +95,7 @@ async def create_desk_profile(
     document = {
         "_id": str(uuid.uuid4()),
         "user_id": current_user["_id"],
+        "is_default": profile.is_default,
         "name": profile.name,
         "desk_height_mm": profile.desk_height_mm,
     }

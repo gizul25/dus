@@ -39,6 +39,12 @@ class DeskSession(BaseModel):
     last_activity_at: datetime | None = None
 
 
+class DeskStatus(BaseModel):
+    desk_id: str
+    name: str
+    occupied: bool
+
+
 class CheckInRequest(BaseModel):
     desk_id: str
 
@@ -205,8 +211,21 @@ def get_all_session_of_user(db: Database, user_id: str) -> list[dict]:
     return list(db.desk_sessions.find({"user_id": user_id}))
 
 
-def get_available_desks(db: Database) -> list[dict]:
-    raise NotImplementedError # TODO
+def get_desk_statuses(db: Database) -> list[DeskStatus]:
+    occupied_ids = {
+        s["desk_id"]
+        for s in db.desk_sessions.find({"finished_at": None}, {"desk_id": 1})
+    }
+
+    out: list[DeskStatus] = []
+    for desk in db.desks.find():
+        desk_id = str(desk["_id"])
+        out.append(
+            DeskStatus(
+                desk_id=desk_id, name=desk["name"], occupied=desk_id in occupied_ids
+            )
+        )
+    return out
 
 
 def get_open_session_for_desk(db: Database, desk_id: str) -> list[dict]:

@@ -23,7 +23,7 @@
 
 {#if infoboard.currentUser?.status === 'away'}
 	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-background/95 backdrop-blur-sm"
+		class="fixed inset-0 z-50 flex items-center justify-center bg-rgba(255, 255, 255, 0) backdrop-blur-sm"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="away-title"
