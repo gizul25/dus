@@ -6,6 +6,7 @@
 	import HeightControlCard from '#lib/ui/user/dashboard/height_control/HeightControlCard.svelte';
 	import MiniMapCard from '#lib/ui/user/dashboard/mini_map/MiniMapCard.svelte';
 	import MySessionCard from '#lib/ui/user/dashboard/my_session/MySessionCard.svelte';
+	import { toast } from 'svelte-sonner';
 	import type { PageProps } from '../../../$types';
 
 	let { data }: PageProps = $props();
@@ -26,6 +27,10 @@
 			if (msg.ty === 'desk_height_changed') {
 				const deskHeightMm = msg.new_desk_height_mm;
 				currentHeight = deskHeightMm / 10;
+			}
+			if (msg.ty === 'notification') {
+				console.log('notification', msg);
+				toast(msg.body.message);
 			}
 		};
 	});

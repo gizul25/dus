@@ -1,5 +1,7 @@
 <script lang="ts">
+	import type { HealthReminder } from '#lib/api/health_reminder.ts';
 	import Button from '#lib/components/ui/button/button.svelte';
+	import { timeDiffFormattedString } from '#lib/time_utils.ts';
 	import { RiPauseLargeFill, RiPlayLargeFill } from 'remixicon-svelte';
 
 	const cx = 50;
@@ -7,21 +9,61 @@
 	const radius = 45;
 	const strokeWidth = 8;
 
-	let { isCheckedIn, totalDuration, timeRemaining, isPaused = $bindable() } = $props();
+	let {
+		reminder,
+		requestPause
+	}: {
+		reminder: HealthReminder | null;
+		requestPause: (isUserPaused: boolean) => Promise<void>;
+	} = $props();
 
-	let remainingPercentage = $derived(totalDuration > 0 ? (timeRemaining / totalDuration) * 100 : 0);
+	let remainingPercentage = $state(0);
+	let formattedTime = $state('');
 
-	let minutes = $derived(timeRemaining / 60);
-	let seconds = $derived(timeRemaining % 60);
-	let formattedTime = $derived(
-		`${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
-	);
+	function updateTimeStr() {
+		if (reminder == null) {
+			return;
+		}
+		const lastUnpausedDate = new Date(reminder.lastUnpausedAt);
+		const dateNow = new Date();
+
+		let passedMs = 0;
+
+		if (!reminder.isPaused) {
+			passedMs = dateNow - lastUnpausedDate + reminder.timeElapsedBeforePauseMs;
+		} else {
+			passedMs = reminder.timeElapsedBeforePauseMs;
+		}
+
+		if (passedMs > reminder.timeDurationMs) {
+			passedMs = reminder.timeDurationMs;
+		}
+		let dateTimeDiff = Math.max(0, reminder.timeDurationMs - passedMs);
+		// console.log({
+		// 	'!reminder.isPaused': !reminder.isPaused,
+		// 	'reminder.timeElapsedBeforePauseMs': reminder.timeElapsedBeforePauseMs,
+		// 	passedMs: passedMs,
+		// 	'reminder.timeDurationMs': reminder.timeDurationMs,
+		// 	dateTimeDiff: dateTimeDiff,
+		// 	'dateNow - lastUnpausedDate': (dateNow - lastUnpausedDate),
+		// 	'reminder.lastUnpausedAt': reminder.lastUnpausedAt
+		// });
+
+		remainingPercentage = (1 - passedMs / reminder.timeDurationMs) * 100;
+		formattedTime = timeDiffFormattedString(dateTimeDiff);
+	}
+
+	$effect(() => {
+		const intervalId = setInterval(updateTimeStr, 200);
+
+		return () => clearInterval(intervalId);
+	});
 </script>
 
 <div class="relative w-full">
 	<svg viewBox={`0 0 100 100`} class="pointer-events-none h-48 w-full -rotate-90">
 		<circle {cx} {cy} r={radius} fill="none" stroke-width={strokeWidth} class="stroke-muted" />
-		{#if isCheckedIn}
+		{#if reminder}
 			<circle
 				{cx}
 				{cy}
@@ -36,15 +78,18 @@
 		{/if}
 	</svg>
 	<div class="absolute inset-0 grid grid-rows-[1fr_auto_1fr] justify-items-center gap-1">
-		<p class="self-end text-sm text-muted-foreground">{isCheckedIn ? 'Sitting' : 'Inactive'}</p>
-		<p class="text-4xl font-semibold tabular-nums">{isCheckedIn ? formattedTime : '--:--'}</p>
+		<p class="self-end text-sm text-muted-foreground">
+			{reminder ? reminder.nextProfileName : 'Inactive'}
+		</p>
+		<p class="text-4xl font-semibold tabular-nums">{reminder ? formattedTime : '--:--'}</p>
 		<Button
-			onclick={() => (isPaused = !isPaused)}
+			onclick={() => requestPause(!reminder?.isUserPaused)}
 			variant="ghost"
 			size="icon"
-			disabled={!isCheckedIn}
-			class="self-start font-bold">
-			{#if isPaused}
+			disabled={!reminder}
+			class="self-start font-bold"
+		>
+			{#if reminder?.isUserPaused ?? true}
 				<RiPlayLargeFill />
 			{:else}
 				<RiPauseLargeFill />

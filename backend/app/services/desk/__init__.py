@@ -14,7 +14,6 @@ from fastapi import (
 )
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
-from pymongo.collection import Collection
 
 from ..kafka import kafka_consumer_add, kafka_send_event
 from ..task_handler import TaskHandler
@@ -84,12 +83,8 @@ class HeightControlIntegrationReal(HeightControlIntegration):
         await kafka_send_event(self.app, topic, key, value)
 
     async def get_desk_profile_height(self, desk_profile_id: str) -> int:
-        # TODO: replace mock once desk profile gets merged to main
-        desk_profiles = {
-            "dp1": 1100,
-            "dp2": 900,
-        }
-        return desk_profiles[desk_profile_id]
+        profile = await self.app.desk_profile_api.get_any_desk_profile(desk_profile_id)
+        return profile["desk_height_mm"]
 
 
 async def lifespan_start(app: FastAPI):
@@ -110,18 +105,6 @@ async def on_kafka_event(
     app: FastAPI, task_handler: TaskHandler, topic: str, key: bytes, value: bytes
 ):
     match topic:
-        # TODO: currently unused, requests are made through REST API
-        # case "websocket_message_received":
-        #     connection_id = key.decode("utf-8")
-        #     text = value.decode("utf-8")
-        #     manually_changed_desk_height = int(text)
-
-        #     tg.create_task(
-        #         on_manually_changed_desk_height(
-        #             app, connection_id, manually_changed_desk_height
-        #         )
-        #     )
-        # TODO: sending events to WS would be responsibility of a desk session service
         case "desk_data_ingestion_realtime_desk_fetch":
             desk_id = key.decode("utf-8")
             realtime_data = json.loads(value.decode("utf-8"))
@@ -272,7 +255,7 @@ async def set_desired_desk_height(
 
 @router.put("/{id}/desired_desk_profile", status_code=status.HTTP_204_NO_CONTENT)
 async def set_desired_desk_profile(
-    id: str, request: Request, desired_desk_profile_id: int = Body(...)
+    id: str, request: Request, desired_desk_profile_id: str = Body(...)
 ):
     await request.app.height_control.set_desired_desk_profile(
         id, desired_desk_profile_id
