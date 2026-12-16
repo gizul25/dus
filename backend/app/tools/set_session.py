@@ -96,7 +96,7 @@ class Script:
         pprint(sessions)
 
         session = await self.user_desk_session_api.check_in(
-            "15cbcbf9-fdce-48ff-843d-f8609e063870"
+            "4478666b-80a1-4d2e-8ed1-568ecc7ed5c2"
         )
         pprint(session)
 
@@ -187,11 +187,13 @@ class Script:
 async def run():
     script = Script()
     await script.init()
+    
 
     # await script._desk_profiles_init()
     # await script._health_preferences()
-    await script._health_start()
-    # await script._desk_checkin()
+    # await script._health_start()
+
+    await script._desk_checkin()
 
 
 asyncio.run(run())

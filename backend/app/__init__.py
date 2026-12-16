@@ -8,7 +8,14 @@ import pymongo
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import DeskProfileAPI, DeskSessionAPI, TimerAPI, WebsocketAPI
+from .api import (
+    DeskAPI,
+    DeskDataIngestionAPI,
+    DeskProfileAPI,
+    DeskSessionAPI,
+    TimerAPI,
+    WebsocketAPI,
+)
 from .desk_reminder import reminder
 from .routers import auth, desk, telemetry, user
 from .routers.admin import users as admin_users
@@ -54,7 +61,11 @@ async def lifespan(app: FastAPI):
     app.ws_hostname = "http://ws:7000"
     app.http_client = httpx.AsyncClient(timeout=3)
 
+    app.desk_api = DeskAPI(app.backend_hostname, app.http_client)
     app.desk_profile_api = DeskProfileAPI(app.backend_hostname, app.http_client)
+    app.desk_data_ingestion_api = DeskDataIngestionAPI(
+        app.backend_hostname, app.http_client
+    )
     app.timer_api = TimerAPI(app.backend_hostname, app.http_client)
     app.desk_session_api = DeskSessionAPI(app.backend_hostname, app.http_client)
     app.websocket_api = WebsocketAPI(app.ws_hostname, app.http_client)
@@ -85,6 +96,7 @@ async def lifespan(app: FastAPI):
     await app.mongo_async_client.close()
     app.mongo_async_client = None
     app.http_client = None
+    app.http_client_auth = None
     app.db = None
 
     logger.info("lifespan closed")

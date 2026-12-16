@@ -20,8 +20,6 @@
 	$effect(async () => {
 		await updateDeskSession();
 
-		toast('Hello world');
-
 		ws = new WebSocket('ws://localhost:8080/ws');
 		ws.onmessage = function (event) {
 			console.log('onmessage', event);

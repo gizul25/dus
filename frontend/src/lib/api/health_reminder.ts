@@ -142,6 +142,18 @@ export async function getActiveUserHealthReminder(): Promise<HealthReminder | nu
     return healthReminder;
 }
 
+export async function createUserHealthReminder(): Promise<HealthReminder> {
+    const res = await fetch(
+        `/api/health-reminder/reminders/user`,
+        {
+            method: 'POST',
+        }
+    );
+    const json = await res.json();
+    const healthReminder = deserializeHealthReminder(json);
+    return healthReminder;
+}
+
 export async function pauseHealthReminder(id: string, isPaused: boolean): Promise<HealthReminder> {
     const res = await fetch(
         `/api/health-reminder/reminders/${id}/user_pause`,

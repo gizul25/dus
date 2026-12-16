@@ -18,10 +18,10 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from pymongo.asynchronous.database import AsyncDatabase
 
+from ...api import InvalidAPIResponseException
 from ...dependencies import get_current_admin, get_current_user
 from ..kafka import kafka_consumer_add
 from ..task_handler import TaskHandler
-from ...api import InvalidAPIResponseException
 
 logger = logging.getLogger(__name__)
 
@@ -187,7 +187,6 @@ async def get_user_health_reminder_preferences(
     return preferences
 
 
-# TODO: update this endpoint to use db_* calls for database for consistency, and async MongoDB
 @router.put("/preferences/user", response_model=HealthReminderPreferences)
 async def update_user_health_reminder_preferences(
     request: Request,
@@ -306,6 +305,27 @@ async def create_reminder(
     )
 
 
+@router.post(
+    "/reminders/user",
+    response_model=HealthReminderClient,
+)
+async def create_user_reminder(
+    request: Request,
+    current_user: dict = Depends(get_current_user),
+):
+    user_id = current_user["_id"]
+    # TODO: convert this call 404 to proper 404
+    desk_session = await get_user_desk_session(request.app, user_id)
+    logger.info(f"desk_session: {desk_session}")
+    session_id = desk_session["id"]
+    desk_id = desk_session["desk_id"]
+
+    await spawn_health_reminder(request.app, session_id, user_id, desk_id)
+
+    reminder = await db_get_active_user_health_reminder(request.app.db_async, user_id)
+    return await _convert_to_reminder_client(request.app, reminder)
+
+
 @router.put("/reminders/{id}/user_pause", response_model=HealthReminderClient)
 async def pause_reminder(
     id: str,
@@ -386,7 +406,9 @@ async def on_next_reminder_timer_triggered(app: FastAPI, reminder: HealthReminde
 
     if preferences.is_automatic:
         next_profile_id = reminder.next_desk_profile_id
-        next_profile_name = get_profile_name(app, reminder.user_id, next_profile_id)
+        next_profile_name = await get_profile_name(
+            app, reminder.user_id, next_profile_id
+        )
         await send_notification(
             app,
             reminder.user_id,
@@ -421,7 +443,7 @@ async def on_automatic_warning_timer_triggered(app: FastAPI, reminder: HealthRem
     preferences = await db_get_user_health_preferences(app.db_async, reminder.user_id)
 
     next_profile_id = reminder.next_desk_profile_id
-    next_profile_name = get_profile_name(app, reminder.user_id, next_profile_id)
+    next_profile_name = await get_profile_name(app, reminder.user_id, next_profile_id)
 
     await send_notification(
         app,
@@ -526,7 +548,7 @@ async def spawn_health_reminder(
     if not preferences.is_enabled:
         return
 
-    next_mode = "sit"  # TODO: probably determine it based on current desk height and middle_desk_height_threshold
+    next_mode = await determine_next_mode(app, preferences, desk_id)
     time_duration_ms = get_mode_duration_ms(preferences, next_mode)
     next_desk_profile_id = get_mode_profile_id(preferences, next_mode)
 
@@ -556,6 +578,21 @@ async def spawn_health_reminder(
 
     reminder_id = await db_create_health_reminder(app.db_async, health_reminder)
     logger.info(f"health reminder {reminder_id} spawned successfully")
+
+
+async def determine_next_mode(
+    app: FastAPI, preferences: HealthReminderPreferences, desk_id: str
+):
+    latest_realtime_data = (
+        await app.desk_data_ingestion_api.get_latest_realtime_desk_data(desk_id)
+    )
+    current_desk_height = latest_realtime_data["desk_height_mm"]
+    middle_desk_height_threshold = preferences.middle_desk_height_threshold
+
+    if current_desk_height < middle_desk_height_threshold:
+        return "stand"
+    else:
+        return "sit"
 
 
 def get_mode_duration_ms(preferences: HealthReminderPreferences, mode: str) -> int:
@@ -834,6 +871,10 @@ async def get_desk_session_desk_id(app: FastAPI, desk_session_id: str) -> str:
     return desk_session["desk_id"]
 
 
+async def get_user_desk_session(app: FastAPI, user_id: str) -> dict:
+    return await app.desk_session_api.get_user_session(user_id)
+
+
 async def get_timer_data(app: FastAPI, timer_id: str) -> (str, HealthReminder):
     reminder = await db_get_reminder_from_timer(app.db_async, timer_id)
 
@@ -861,4 +902,4 @@ async def get_profile_height(app: FastAPI, user_id: str, profile_id: str) -> int
 
 
 async def desk_set_desired_profile(app: FastAPI, desk_id: str, profile_id: str):
-    raise NotImplementedError  # TODO
+    await app.desk_api.set_desired_desk_profile(desk_id, profile_id)

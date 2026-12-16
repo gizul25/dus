@@ -76,7 +76,7 @@ class DeskAPI:
         try:
             res = await self._client.put(
                 f"{self._base_url}/{id}/desired_desk_height",
-                data=str(desired_desk_height_mm),
+                data=desired_desk_height_mm,
             )
             if res.status_code != 204:
                 raise InvalidAPIResponseException(res, 204)
@@ -85,11 +85,11 @@ class DeskAPI:
             logger.error(f"Read timeout on URL: {e.request.url}")
             raise
 
-    async def set_desired_desk_profile(self, id: str, desired_desk_profile_id: int):
+    async def set_desired_desk_profile(self, id: str, desired_desk_profile_id: str):
         try:
             res = await self._client.put(
                 f"{self._base_url}/{id}/desired_desk_profile",
-                data=str(desired_desk_profile_id),
+                data=desired_desk_profile_id,
             )
             if res.status_code != 204:
                 raise InvalidAPIResponseException(res, 204)

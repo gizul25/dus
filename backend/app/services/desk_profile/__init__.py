@@ -58,10 +58,22 @@ async def get_desk_profile(
         raise HTTPException(status_code=404, detail="Profile not found")
     return desk
 
+
 # TODO: auth
 @router.get("/user/{user_id}/{profile_id}", response_model=DeskProfile)
 async def get_user_desk_profile(user_id: str, profile_id: str, request: Request):
     return await _get_desk_profile(request.app.db_async, profile_id, user_id)
+
+
+# TODO: auth
+@router.get("/any/{profile_id}", response_model=DeskProfile)
+async def get_any_desk_profile(profile_id: str, request: Request):
+    db = request.app.db_async
+    desk = await db.desk_profiles.find_one({"_id": profile_id})
+
+    if desk is None:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return desk
 
 
 async def _get_desk_profile(db: AsyncDatabase, profile_id: str, user_id: str) -> dict:
