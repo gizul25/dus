@@ -168,18 +168,14 @@ export async function cancelHealthReminder(id: string): Promise<HealthReminder> 
 }
 
 export async function extendHealthReminder(id: string, durationS: number): Promise<HealthReminder> {
-    const reminder = {
-        id: "123123",
-        deskSessionId: "456789",
-        lastUnpausedAt: "2026-12-15T14:26:49.667863Z",
-        timeDurationMs: 60 * 60 * 1000,
-        timeElapsedBeforePauseMs: 0,
-        isPaused: false,
-        isAwayPaused: false,
-        isUserPaused: false,
-        nextProfileName: "Sitting"
-    };
-    return new Promise((resolve) => {
-        resolve(reminder)
-    });
+    const res = await fetch(
+        `/api/health-reminder/reminders/${id}/extend`,
+        {
+            method: 'PUT',
+            body: durationS.toString(),
+        }
+    );
+    const json = await res.json();
+    const healthReminder = deserializeHealthReminder(json);
+    return healthReminder;
 }

@@ -330,6 +330,48 @@ async def cancel_reminder(
     return await _convert_to_reminder_client(request.app, reminder)
 
 
+@router.put("/reminders/{id}/extend", response_model=HealthReminderClient)
+async def extend_reminder(
+    id: str,
+    request: Request,
+    current_user: dict = Depends(get_current_user),
+    duration_s: int = Body(...),
+):
+    # TODO: validate user
+    await _extend_health_reminder(request.app, id, duration_s)
+    reminder = await db_get_reminder(request.app.db_async, id)
+    return await _convert_to_reminder_client(request.app, reminder)
+
+
+async def _extend_health_reminder(app: FastAPI, id: str, duration_s: int):
+    logger.info(f"_extend_health_reminder {id}, {duration_s}")
+
+    reminder = await db_get_reminder(app.db_async, id)
+    preferences = await db_get_user_health_preferences(app.db_async, reminder.user_id)
+    await _delete_timers(app, reminder)
+
+    reminder.time_duration_ms += duration_s * 1000
+
+    time_reminder_remaining_ms = (
+        reminder.time_duration_ms - reminder.time_elapsed_before_pause_ms
+    )
+
+    reminder_timestamp = reminder.last_unpaused_at + timedelta(
+        milliseconds=time_reminder_remaining_ms
+    )
+    reminder.next_reminder_timer_id = await create_timer(app, reminder_timestamp)
+
+    automatic_warning_timestamp = reminder_timestamp - timedelta(
+        seconds=preferences.warning_duration_s
+    )
+    # TODO: warning timer too early check
+    reminder.automatic_warning_timer_id = await create_timer(
+        app, automatic_warning_timestamp
+    )
+
+    await db_set_timers(app.db_async, reminder)
+
+
 async def on_desk_session_started(
     app: FastAPI, session_id: str, user_id: str, desk_id: str
 ):
@@ -339,15 +381,14 @@ async def on_desk_session_started(
 async def on_next_reminder_timer_triggered(app: FastAPI, reminder: HealthReminder):
     # TODO: reminder not print as neatly. If that's the case, print ID instead
     logger.info(f"on_next_reminder_timer_triggered {reminder}")
-    user_id = await get_desk_session_user_id(app, reminder.desk_session_id)
-    preferences = await db_get_user_health_preferences(app.db_async, user_id)
+    preferences = await db_get_user_health_preferences(app.db_async, reminder.user_id)
 
     if preferences.is_automatic:
         next_profile_id = reminder.next_desk_profile_id
-        next_profile_name = get_profile_name(app, user_id, next_profile_id)
+        next_profile_name = get_profile_name(app, reminder.user_id, next_profile_id)
         await send_notification(
             app,
-            user_id,
+            reminder.user_id,
             "automatic_reminder_warning",
             {"message": f"Switching desk profile to {next_profile_name} profile."},
         )
@@ -360,7 +401,7 @@ async def on_next_reminder_timer_triggered(app: FastAPI, reminder: HealthReminde
         action = MODE_ACTIONS[mode]
         await send_notification(
             app,
-            user_id,
+            reminder.user_id,
             "manual_reminder",
             {"message": f"Your health reminder time has passed. Time to {action}!"},
         )
@@ -372,15 +413,14 @@ async def on_next_reminder_timer_triggered(app: FastAPI, reminder: HealthReminde
 
 async def on_automatic_warning_timer_triggered(app: FastAPI, reminder: HealthReminder):
     logger.info(f"on_automatic_warning_timer_triggered {reminder}")
-    user_id = await get_desk_session_user_id(app, reminder.desk_session_id)
-    preferences = await db_get_user_health_preferences(app.db_async, user_id)
+    preferences = await db_get_user_health_preferences(app.db_async, reminder.user_id)
 
     next_profile_id = reminder.next_desk_profile_id
-    next_profile_name = get_profile_name(app, user_id, next_profile_id)
+    next_profile_name = get_profile_name(app, reminder.user_id, next_profile_id)
 
     await send_notification(
         app,
-        user_id,
+        reminder.user_id,
         "automatic_reminder_warning",
         {
             "message": f"Desk will automatically switch to {next_profile_name} profile in {preferences.warning_duration_s} seconds."
@@ -695,6 +735,7 @@ async def db_set_timers(db: AsyncDatabase, reminder: HealthReminder):
         {"_id": reminder.id},
         {
             "$set": {
+                "time_duration_ms": reminder.time_duration_ms,
                 "next_reminder_timer_id": reminder.next_reminder_timer_id,
                 "automatic_warning_timer_id": reminder.automatic_warning_timer_id,
                 "last_unpaused_at": str(reminder.last_unpaused_at),
