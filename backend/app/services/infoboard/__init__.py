@@ -178,6 +178,14 @@ def list_desk_stats(
     for desk in db.desks.find():
         desk_id = str(desk["_id"])
         sess = sessions_agg.get(desk_id, {})
+        data = list(db.env_data.find({"desk_id":desk_id}))
+        if data is None:
+            data = []
+
+        env_data = {}
+        if len(data) > 0:
+            env_data = data[len(data) - 1]
+
         out.append(
             DeskResponse(
                 _id=desk_id,
@@ -185,9 +193,9 @@ def list_desk_stats(
                 occupied=desk_id in occupied_ids,
                 time_used_min=round(sess.get("time_used_min") or 0.0, 1),
                 unique_users=int(sess.get("unique_users") or 0),
-                temperature=-1,  # Missing backend connection for enviromental data
-                humidity=-1,  # Missing backend connection for enviromental data
-                light=-1,  # Missing backend connection for enviromental data
+                temperature=int(env_data.get("temperature") or 0),
+                humidity=round(env_data.get("humidity") or 0.0,1),
+                light=round(env_data.get("light") or 0.0,2),
                 errors=errors.get(desk_id, 0),
                 warnings=warnings.get(desk_id, 0),
             )
