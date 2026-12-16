@@ -24,14 +24,13 @@
 		if (reminder == null) {
 			return;
 		}
-		const startDate = new Date(reminder.startedAt);
+		const lastUnpausedDate = new Date(reminder.lastUnpausedAt);
 		const dateNow = new Date();
 
 		let passedMs = 0;
 
 		if (!reminder.isPaused) {
-			// Will cause issues once repaused
-			passedMs = dateNow - startDate;
+			passedMs = dateNow - lastUnpausedDate + reminder.timeElapsedBeforePauseMs;
 		} else {
 			passedMs = reminder.timeElapsedBeforePauseMs;
 		}
@@ -40,13 +39,15 @@
 			passedMs = reminder.timeDurationMs;
 		}
 		let dateTimeDiff = Math.max(0, reminder.timeDurationMs - passedMs);
-		console.log(
-			!reminder.isPaused,
-			reminder.timeElapsedBeforePauseMs,
-			'passedMs',
-			passedMs,
-			dateTimeDiff
-		);
+		console.log({
+			'!reminder.isPaused': !reminder.isPaused,
+			'reminder.timeElapsedBeforePauseMs': reminder.timeElapsedBeforePauseMs,
+			passedMs: passedMs,
+			'reminder.timeDurationMs': reminder.timeDurationMs,
+			dateTimeDiff: dateTimeDiff,
+			'dateNow - lastUnpausedDate': (dateNow - lastUnpausedDate),
+			'reminder.lastUnpausedAt': reminder.lastUnpausedAt
+		});
 
 		remainingPercentage = (1 - passedMs / reminder.timeDurationMs) * 100;
 		formattedTime = timeDiffFormattedString(dateTimeDiff);

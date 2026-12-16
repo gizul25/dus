@@ -43,7 +43,7 @@ export type HealthReminderPreferencesUpdateJson = {
 export type HealthReminder = {
     id: string;
     deskSessionId: string;
-    startedAt: string;
+    lastUnpausedAt: string;
     timeDurationMs: number;
     timeElapsedBeforePauseMs: number;
     isPaused: boolean;
@@ -55,7 +55,7 @@ export type HealthReminder = {
 export type HealthReminderJson = {
     _id: string;
     desk_session_id: string;
-    started_at: string;
+    last_unpaused_at: string;
     time_duration_ms: number;
     time_elapsed_before_pause_ms: number;
     is_paused: boolean;
@@ -93,7 +93,7 @@ function deserializeHealthReminder(o: HealthReminderJson): HealthReminder {
     return {
         id: o._id,
         deskSessionId: o.desk_session_id,
-        startedAt: o.started_at,
+        lastUnpausedAt: o.last_unpaused_at,
         timeDurationMs: o.time_duration_ms,
         timeElapsedBeforePauseMs: o.time_elapsed_before_pause_ms,
         isPaused: o.is_paused,
@@ -132,41 +132,46 @@ export async function updateHealthReminderPreferences(preferences: HealthReminde
     return newPreferences;
 }
 
-export async function getActiveUserHealthReminder(): Promise<HealthReminder> {
+export async function getActiveUserHealthReminder(): Promise<HealthReminder | null> {
     const res = await fetch(`/api/health-reminder/reminders/user`);
+    if (res.status !== 200) {
+        return null
+    }
     const json = await res.json();
     const healthReminder = deserializeHealthReminder(json);
     return healthReminder;
 }
 
-export async function cancelHealthReminder(id: string): Promise<void> {
-    return new Promise((resolve) => {
-        resolve()
-    });
+export async function pauseHealthReminder(id: string, isPaused: boolean): Promise<HealthReminder> {
+    const res = await fetch(
+        `/api/health-reminder/reminders/${id}/user_pause`,
+        {
+            method: 'PUT',
+            body: isPaused.toString(),
+        }
+    );
+    const json = await res.json();
+    const healthReminder = deserializeHealthReminder(json);
+    return healthReminder;
 }
 
-export async function pauseHealthReminder(id: string, isPaused: boolean): Promise<HealthReminder> {
-    const reminder = {
-        id: "123123",
-        deskSessionId: "456789",
-        startedAt: "2026-12-15T14:26:49.667863Z",
-        timeDurationMs: 60 * 60 * 1000,
-        timeElapsedBeforePauseMs: 300_000,
-        isPaused: true,
-        isAwayPaused: false,
-        isUserPaused: true,
-        nextProfileName: "Sitting"
-    };
-    return new Promise((resolve) => {
-        resolve(reminder)
-    });
+export async function cancelHealthReminder(id: string): Promise<HealthReminder> {
+    const res = await fetch(
+        `/api/health-reminder/reminders/${id}/cancel`,
+        {
+            method: 'PUT',
+        }
+    );
+    const json = await res.json();
+    const healthReminder = deserializeHealthReminder(json);
+    return healthReminder;
 }
 
 export async function extendHealthReminder(id: string, durationS: number): Promise<HealthReminder> {
     const reminder = {
         id: "123123",
         deskSessionId: "456789",
-        startedAt: "2026-12-15T14:26:49.667863Z",
+        lastUnpausedAt: "2026-12-15T14:26:49.667863Z",
         timeDurationMs: 60 * 60 * 1000,
         timeElapsedBeforePauseMs: 0,
         isPaused: false,

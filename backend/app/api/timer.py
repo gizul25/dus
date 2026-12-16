@@ -37,7 +37,6 @@ class TimerAPI:
             res = await self._client.delete(f"{self._base_url}/{id}")
             if res.status_code != 204:
                 raise InvalidAPIResponseException(res, 204)
-            return res.json()
         except ReadTimeout as e:
             logger.error(f"Read timeout on URL: {e.request.url}")
             raise

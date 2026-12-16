@@ -82,7 +82,7 @@ async def lifespan(app: FastAPI):
 
     app.mongo_client.close()
     app.mongo_client = None
-    app.mongo_async_client.close()
+    await app.mongo_async_client.close()
     app.mongo_async_client = None
     app.http_client = None
     app.db = None
