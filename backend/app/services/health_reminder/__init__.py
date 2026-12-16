@@ -32,6 +32,8 @@ DEFAULT_SIT_DURATION_MIN = 20
 DEFAULT_STAND_DURATION_MIN = 30
 DEFAULT_WARNING_DURATION_S = 10
 
+# TODO: multiple active timers for single user can exist if paused or checked-out. not desirable
+# TODO: health reminder not destroyed on checked-out. frontend not updated. not desirable
 
 class InvalidModeException(Exception):
     def __init__(self, mode: str):

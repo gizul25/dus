@@ -80,7 +80,6 @@ class DeskAPI:
             )
             if res.status_code != 204:
                 raise InvalidAPIResponseException(res, 204)
-            return res.json()
         except ReadTimeout as e:
             logger.error(f"Read timeout on URL: {e.request.url}")
             raise
@@ -93,7 +92,6 @@ class DeskAPI:
             )
             if res.status_code != 204:
                 raise InvalidAPIResponseException(res, 204)
-            return res.json()
         except ReadTimeout as e:
             logger.error(f"Read timeout on URL: {e.request.url}")
             raise
