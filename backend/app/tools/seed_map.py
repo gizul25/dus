@@ -25,9 +25,13 @@ def _desk(
     rot: float,
     chairs: dict = {"n": 0, "e": 0, "s": 0, "w": 0},
 ) -> dict:
+    data = db.desks.find_one({"_id":id_})
+    name = id_
+    if data != None:
+        name = data["name"]
     return {
         "id": id_,
-        "name": id_,
+        "name": name,
         "px": gx * CELL_SIZE,
         "py": gy * CELL_SIZE,
         "pw": sx * CELL_SIZE,
@@ -51,7 +55,7 @@ def seed_default_layout() -> None:
                 {"id": "r4", "name": "Corridor",     "cells": _rect(25, 2, 5, 27), "color": None},
             ],
             "desks": [
-                _desk("D-01", 3, 4, 4, 2, 0, {"n": 1}),
+                _desk("2a9ce7af-de21-4248-b31c-276d24fa02bd", 3, 4, 4, 2, 0, {"n": 1}),
                 _desk("D-02", 3, 7, 4, 2, 0, {"s": 1}),
                 _desk("D-03", 12, 4, 4, 2, 0, {"n": 1}),
                 _desk("D-04", 12, 7, 4, 2, 0, {"s": 1}),
@@ -70,7 +74,7 @@ def seed_default_layout() -> None:
                 _desk("D-17", 20, 22, 4, 2, 0, {"n": 1}),
                 _desk("D-18", 20, 25, 4, 2, 0, {"s": 1}),
                 _desk("D-19", 33, 5, 10, 3, 0, {"n": 5, "e": 1, "s": 5, "w": 1}),
-                _desk("D-20", 33, 10, 10, 3, 0, {"n": 5, "e": 1, "s": 5, "w": 1}),
+                _desk("6768869b-c67a-4a18-b845-e974a4e6542a", 33, 10, 10, 3, 0, {"n": 5, "e": 1, "s": 5, "w": 1}),
                 _desk("D-21", 31, 18, 4, 2, -22.5, {"s": 1}),
                 _desk("D-22", 36, 18, 4, 2, -22.5, {"s": 1}),
                 _desk("D-23", 41, 18, 4, 2, -22.5, {"s": 1}),

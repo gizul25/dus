@@ -43,7 +43,13 @@ db["desk_sessions"].delete_many({"user_id": {"$in": ["test-user", "admin-user"]}
 db["periods"].delete_many({"user_id": {"$in": ["test-user", "admin-user"]}})
 db["frontend_errors"].delete_many({"source": "manual"})
 db["desks"].delete_many({"_id": {"$in": [f"D-0{i}" for i in range(1, 6)]}})
-db["desks"].insert_many([{"_id": f"D-0{i}", "name": f"D-0{i}"} for i in range(1, 6)])
+db["desks"].insert_many([{
+    "_id": f"D-0{i}", 
+    "name": f"D-0{i}",
+    "min_height_mm":600,
+    "max_height_mm":1800,
+    "desk_category_id":""
+    } for i in range(1, 6)])
 
 
 sessions: list[dict] = []

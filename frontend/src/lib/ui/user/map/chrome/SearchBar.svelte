@@ -5,7 +5,7 @@
 <div class="relative">
 	<input
 		type="text"
-		placeholder="Search desks / users…"
+		placeholder="Search for desks or users…"
 		value={viewStore.searchQuery}
 		oninput={(e) => viewStore.setSearchQuery(e.currentTarget.value)}
 		class="h-8 w-56 rounded border border-border bg-background pl-7 pr-7 text-xs"

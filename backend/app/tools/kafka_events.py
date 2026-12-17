@@ -11,7 +11,7 @@ async def run():
     print(f'producer {producer}')
     await producer.start()
 
-    desk_id = "3f457c7f-5d52-4767-89a9-459ed8a8ef5f"
+    desk_id = "2a9ce7af-de21-4248-b31c-276d24fa02bd"
 
     key = desk_id.encode('utf-8')
     data = desk_id.encode('utf-8')
