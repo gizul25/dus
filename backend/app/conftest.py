@@ -29,7 +29,7 @@ async def app():
         app.mongo_async_client = pymongo.AsyncMongoClient(os.environ["MONGODB_URL"])
         db_name = "testdb"
         app.mongo_client.drop_database(db_name)
-        app.mongo_async_client.drop_database(db_name)
+        await app.mongo_async_client.drop_database(db_name)
         app.db = app.mongo_client[db_name]
         app.db_async = app.mongo_async_client[db_name]
         await kafka.kafka_producer_start(app)

@@ -35,6 +35,7 @@ DEFAULT_WARNING_DURATION_S = 10
 # TODO: multiple active timers for single user can exist if paused or checked-out. not desirable
 # TODO: health reminder not destroyed on checked-out. frontend not updated. not desirable
 
+
 class InvalidModeException(Exception):
     def __init__(self, mode: str):
         super().__init__(f"Invalid mode provided: {mode}")
@@ -176,6 +177,21 @@ async def get_user_health_reminder_preferences(
     request: Request, current_user: dict = Depends(get_current_user)
 ):
     user_id = current_user["_id"]
+    default_preferences = HealthReminderPreferences(
+        _id="0",  # will be filled in later
+        user_id=user_id,
+        sit_duration=DEFAULT_SIT_DURATION_MIN,
+        stand_duration=DEFAULT_STAND_DURATION_MIN,
+        warning_duration_s=DEFAULT_WARNING_DURATION_S,
+    )
+    preferences = await db_get_user_health_preferences_or_default(
+        request.app.db_async, user_id, default_preferences
+    )
+    return preferences
+
+
+@router.get("/preferences/{user_id}", response_model=HealthReminderPreferences)
+async def get_health_reminder_preferences(user_id: str, request: Request):
     default_preferences = HealthReminderPreferences(
         _id="0",  # will be filled in later
         user_id=user_id,
