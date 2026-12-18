@@ -1,18 +1,20 @@
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Request
+from dateutil.parser import parse as datetime_parse
+from fastapi import APIRouter, Depends, FastAPI, Request
 from pydantic import BaseModel, ConfigDict, Field
-from pymongo.database import Database
 
 from ...dependencies import get_current_user
 
 # TODO: use REST API for service separation
 from ..desk_session.desk_sessions import (
     SessionStatus,
-    get_all_session_of_user,
     get_open_session_for_user,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/infoboard", tags=["infoboard"])
 
@@ -55,45 +57,106 @@ def _timeframe_cutoff(timeframe: Timeframe) -> datetime | None:
     return None
 
 
-def get_tatal_time(db: Database, user_id: str) -> int:
-    now = datetime.now(timezone.utc)
-    time = 0
-    for a in get_all_session_of_user(db, user_id):
-        finished = a["finished_at"]
-        if finished is None:
-            finished = now
-        time += round(
-            (finished.replace(tzinfo=None) - a["started_at"]).total_seconds() / 60.0
-        )
-
-    return time
-
-
 @router.get("/me", response_model=MeResponse)
-def get_my_stats(
+async def get_my_stats(
     request: Request, current_user: dict = Depends(get_current_user)
 ) -> MeResponse:
-    db = request.app.db
+    db = request.app.db_async
     user_id = str(current_user["_id"])
 
-    open_session = get_open_session_for_user(db, user_id)
+    open_session = await get_open_session_for_user(db, user_id)
 
     desk_id = open_session["desk_id"] if open_session else None
     desk_name = None
     if desk_id is not None:
-        desk = db.desks.find_one({"_id": desk_id})
+        desk = await db.desks.find_one({"_id": desk_id})
         desk_name = desk["name"]
+
+    sit_duration_min, stand_duration_min = await get_user_sitting_standing_time(
+        request.app, user_id, desk_id
+    )
 
     return MeResponse(
         user_id=user_id,
         name=f"{current_user.get('first_name', '')} {current_user.get('last_name', '')}".strip(),
-        standing_min=-1,  # missing profiles to display standing time.
-        sitting_min=get_tatal_time(db, user_id),
+        standing_min=stand_duration_min,
+        sitting_min=sit_duration_min,
         desk_id=desk_id,
         desk_name=desk_name,
         status=open_session["status"] if open_session else None,
         session_started_at=open_session["started_at"] if open_session else None,
     )
+
+
+async def get_user_sitting_standing_time(app: FastAPI, user_id: str, desk_id: str):
+    logger.info(f"get_user_sitting_standing_time {user_id}, {desk_id}")
+    sessions = await app.db_async.desk_sessions.find({"user_id": user_id}).to_list()
+    realtime_datas = await app.db_async.realtime_desk_api_data.find(
+        {"desk_id": desk_id}
+    ).to_list()
+    middle_desk_height_threshold = await get_middle_height_threshold(app, user_id)
+
+    events = []
+    for i, session in enumerate(sessions):
+        started_at = session["started_at"]
+        finished_at = session["finished_at"]
+        if finished_at is None:
+            finished_at = datetime.now()
+
+        events.append((started_at, "start_session", i))
+        events.append((finished_at, "end_session", i))
+
+    for i, realtime_data in enumerate(realtime_datas):
+        timestamp = datetime_parse(realtime_data["timestamp"])
+        events.append((timestamp, "realtime_data", i))
+
+    events.sort()
+
+    last_timestamp = None
+    session_idx = None
+    desk_mode = None
+    sit_duration = None
+    stand_duration = None
+    for event in events:
+        timestamp, ty, idx = event
+        if last_timestamp is not None and session_idx is not None:
+            time_delta = timestamp - last_timestamp
+            if desk_mode == "sit":
+                if sit_duration is not None:
+                    sit_duration += time_delta
+                else:
+                    sit_duration = time_delta
+            # Stand is default
+            else:
+                if stand_duration is not None:
+                    stand_duration += time_delta
+                else:
+                    stand_duration = time_delta
+
+        last_timestamp = timestamp
+        if ty == "start_session":
+            session_idx = idx
+        if ty == "end_session":
+            session_idx = None
+        if ty == "realtime_data":
+            desk_height_mm = realtime_datas[idx]["desk_height_mm"]
+            desk_mode = (
+                "stand" if desk_height_mm >= middle_desk_height_threshold else "sit"
+            )
+
+    sit_duration_min = 0
+    stand_duration_min = 0
+    if sit_duration is not None:
+        sit_duration_min = int(sit_duration / timedelta(minutes=1))
+    if stand_duration is not None:
+        stand_duration_min = int(stand_duration / timedelta(minutes=1))
+
+    return sit_duration_min, stand_duration_min
+
+
+async def get_middle_height_threshold(app: FastAPI, user_id: str):
+    preferences = await app.health_reminder_api.get_health_reminder_preferences(user_id)
+    return preferences["middle_desk_height_threshold"]
 
 
 @router.get("/desks", response_model=list[DeskResponse])

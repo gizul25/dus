@@ -1,10 +1,13 @@
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock
 
 import pytest
 from argon2 import PasswordHasher
 from pymongo import MongoClient
+
+from .. import infoboard
 
 
 def _utc_today_start() -> datetime:
@@ -40,6 +43,7 @@ def test_desk(db):
         upsert=True,
     )
 
+
 @pytest.fixture
 def seed_session(db):
     def _seed(
@@ -67,6 +71,13 @@ def seed_session(db):
             "last_activity_at": now,
         }
         db["desk_sessions"].insert_one(doc)
+
+        db["desks"].insert_one(
+            {
+                "_id": desk_id,
+                "name": "test_desk_name",
+            }
+        )
         return doc
 
     return _seed
@@ -122,6 +133,7 @@ async def test_infoboard_me_requires_auth(client):
 
 @pytest.mark.anyio
 async def test_infoboard_me_empty(client, test_user):
+    infoboard.get_middle_height_threshold = AsyncMock(result_value=850)
     await login_user(client)
 
     response = await client.get("/infoboard/me")
@@ -130,15 +142,15 @@ async def test_infoboard_me_empty(client, test_user):
     body = response.json()
     assert body["user_id"] == "test-user"
     assert body["name"] == "Testing User"
-    #assert body["standing_min"] == 0
+    assert body["standing_min"] == 0
     assert body["sitting_min"] == 0
     assert body["desk_id"] is None
 
 
-
-
 @pytest.mark.anyio
 async def test_infoboard_me_open_period_sets_desk_id(client, test_user, seed_session):
+    infoboard.get_middle_height_threshold = AsyncMock(result_value=850)
+
     now = datetime.now(timezone.utc)
     seed_session(
         user_id="test-user",
@@ -279,7 +291,7 @@ async def test_infoboard_me_desk_id_from_session_not_period(
 
     me = (await client.get("/infoboard/me")).json()
     assert me["desk_id"] == "D-01"
-    assert me["sitting_min"] == 0 #and me["standing_min"] == 0
+    assert me["sitting_min"] == 0  # and me["standing_min"] == 0
 
 
 @pytest.mark.anyio

@@ -6,6 +6,7 @@ from typing import Any, Literal
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
 from pymongo import ReturnDocument
+from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
@@ -203,8 +204,8 @@ async def end_session(
     return updated
 
 
-def get_open_session_for_user(db: Database, user_id: str) -> dict | None:
-    return db.desk_sessions.find_one({"user_id": user_id, "finished_at": None})
+async def get_open_session_for_user(db: AsyncDatabase, user_id: str) -> dict | None:
+    return await db.desk_sessions.find_one({"user_id": user_id, "finished_at": None})
 
 
 def get_all_session_of_user(db: Database, user_id: str) -> list[dict]:

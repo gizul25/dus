@@ -116,7 +116,7 @@ def list_sessions(request: Request, offset: int = 0, limit: int = 100):
 
 
 @router.get("/user/{user_id}", response_model=DeskSession | None)
-def get_user_session(
+async def get_user_session(
     user_id: str,
     request: Request,
     # current_user: dict = Depends(get_current_user),
@@ -124,7 +124,7 @@ def get_user_session(
     # TODO: return auth once service auth is implemented
     # if str(current_user["_id"]) != user_id and current_user.get("role") != "admin":
     #     raise HTTPException(403, "Cannot view another user's session")
-    return get_open_session_for_user(request.app.db, user_id)
+    return await get_open_session_for_user(request.app.db_async, user_id)
 
 
 # TODO: add to design
@@ -192,7 +192,7 @@ async def check_out(
     dependencies=[Depends(get_current_admin)],
 )
 async def check_out_user(user_id: str, request: Request):
-    s = get_open_session_for_user(request.app.db, user_id)
+    s = await get_open_session_for_user(request.app.db, user_id)
     if s is None:
         raise HTTPException(404, "No open session for user")
     return await end_session(request.app, s["_id"], reason="checkout")

@@ -13,6 +13,7 @@ from .api import (
     DeskDataIngestionAPI,
     DeskProfileAPI,
     DeskSessionAPI,
+    HealthReminderAPI,
     TimerAPI,
     WebsocketAPI,
 )
@@ -22,13 +23,13 @@ from .routers.admin import users as admin_users
 from .services import desk as service_desk
 from .services import (
     desk_data_ingestion,
+    desk_issue,
     desk_profile,
     desk_session,
     health_reminder,
     infoboard,
     kafka,
     timer,
-    desk_issue
 )
 
 logging.basicConfig(
@@ -62,6 +63,7 @@ async def lifespan(app: FastAPI):
     app.ws_hostname = "http://ws:7000"
     app.http_client = httpx.AsyncClient(timeout=3)
 
+    app.health_reminder_api = HealthReminderAPI(app.backend_hostname, app.http_client)
     app.desk_api = DeskAPI(app.backend_hostname, app.http_client)
     app.desk_profile_api = DeskProfileAPI(app.backend_hostname, app.http_client)
     app.desk_data_ingestion_api = DeskDataIngestionAPI(
@@ -139,5 +141,5 @@ backend_app.add_middleware(
     allow_origins=["http://localhost:5173"],
     allow_credentials=True,
     allow_methods=["*"],
-    allow_headers=["*"]
+    allow_headers=["*"],
 )
