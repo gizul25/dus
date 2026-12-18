@@ -8,7 +8,7 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
-from ...dependencies import get_current_admin, get_current_user
+from ...dependencies import get_current_admin, get_current_user, get_service
 from . import auth
 
 logger = logging.getLogger(__name__)

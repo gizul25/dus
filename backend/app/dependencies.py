@@ -1,11 +1,12 @@
 import os
+import secrets
 import jwt
 from jwt.exceptions import InvalidTokenError
-from fastapi import Cookie, Depends, HTTPException, Request
+from fastapi import Cookie, Depends, HTTPException, Request, Header
 
 JWT_SECRET = os.environ["JWT_SECRET"]
 JWT_ALGORITHM = "HS256"
-
+# WEBSOCKET_SERVICE_KEY = os.environ["WEBSOCKET_SERVICE_KEY"]
 
 def get_current_user(request: Request, access_token: str | None = Cookie(default=None)):
     if access_token is None:
@@ -36,3 +37,9 @@ def get_current_admin(request: Request, current_user: dict = Depends(get_current
         raise HTTPException(status_code=403, detail="Admin access required")
 
     return current_user
+
+
+# def get_service():
+#     # authorization header 
+
+    
