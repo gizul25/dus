@@ -8,7 +8,7 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
-from ...dependencies import get_current_admin, get_current_user, get_service
+from ...dependencies import get_current_admin, get_current_user
 #from ..desk_sessions import get_open_session_for_user
 from . import auth
 
@@ -38,9 +38,9 @@ class UserCreate(BaseModel):
     role: Literal["user", "admin"] = "user"
 
 class UserUpdate(BaseModel):
-    first_name: str
-    last_name: str
-    email: str
+    first_name: Optional[str]
+    last_name: Optional[str]
+    email: Optional[str]
     role: str
 
 class UserProfile(BaseModel):

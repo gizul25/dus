@@ -3,10 +3,13 @@ import secrets
 import jwt
 from jwt.exceptions import InvalidTokenError
 from fastapi import Cookie, Depends, HTTPException, Request, Header
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from .service_auth import verify_service_token
+from .tools.generate_service_keys import load_keys
 
 JWT_SECRET = os.environ["JWT_SECRET"]
 JWT_ALGORITHM = "HS256"
-# WEBSOCKET_SERVICE_KEY = os.environ["WEBSOCKET_SERVICE_KEY"]
+service_bearer = HTTPBearer ()
 
 def get_current_user(request: Request, access_token: str | None = Cookie(default=None)):
     if access_token is None:
@@ -38,8 +41,11 @@ def get_current_admin(request: Request, current_user: dict = Depends(get_current
 
     return current_user
 
+def get_service(expected_issuer: str, expected_audience: str):
+    def verify_service(credentials: HTTPAuthorizationCredentials = Depends(service_bearer)):
+        token = credentials.credentials
+        _, public_key = load_keys(expected_issuer)
+        payload = verify_service_token(token, public_key, expected_issuer=expected_issuer, expected_audience=expected_audience)
+        return payload
 
-# def get_service():
-#     # authorization header 
-
-    
+    return verify_service
