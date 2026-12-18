@@ -85,8 +85,8 @@
 			d={pathFor(room.cells, key)}
 			fill-rule="evenodd"
 			fill={room.id === selectedRoomId ? selectedFill() : (room.color ?? defaultFill())}
-			stroke="var(--foreground)"
-			stroke-width="2"
+			stroke="#a0a0a0"
+			stroke-width="1"
 			vector-effect="non-scaling-stroke"
 			stroke-linejoin="round"
 		/>
