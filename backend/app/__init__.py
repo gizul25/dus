@@ -19,7 +19,7 @@ from .api import (
 from .desk_reminder import reminder
 from .routers import auth, desk, telemetry, user
 from .routers.admin import users as admin_users
-from .services import desk as service_desk
+from .services import desk as service_desk, maper as service_map
 from .services import (
     desk_data_ingestion,
     desk_profile,
@@ -76,6 +76,7 @@ async def lifespan(app: FastAPI):
     await desk_data_ingestion.lifespan_start(app)
     await service_desk.lifespan_start(app)
     await desk_session.lifespan_start(app)
+    await service_map.lifespan_start(app)
     await desk_issue.lifespan_start(app)
     await health_reminder.lifespan_start(app)
 
@@ -93,7 +94,8 @@ async def lifespan(app: FastAPI):
     await kafka.kafka_producer_stop(app)
     await desk_issue.lifespan_stop(app)
     await timer.lifespan_stop(app)
-
+    await service_map.lifespan_stop(app)
+    
     app.mongo_client.close()
     app.mongo_client = None
     await app.mongo_async_client.close()
@@ -121,6 +123,8 @@ def make_app(lifespan):
     app.include_router(service_desk.router)
     app.include_router(desk_profile.router)
     app.include_router(desk_data_ingestion.router)
+    app.include_router(service_map.router)
+    
     app.include_router(desk_issue.router)
     app.include_router(health_reminder.router)
 

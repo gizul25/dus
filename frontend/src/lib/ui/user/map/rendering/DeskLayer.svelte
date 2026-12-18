@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Desk, EditTool, FilterKey, Floor } from '../types';
 	import { MIN_DESK_SIZE } from '../constants';
-	import { deskColor, deskValue, scales } from '../heatmap';
+	import { deskColor, deskValue, scales, deskMatchesSearch } from '../heatmap';
 	import { getViewportCtx } from '../store/viewportContext';
 	import { viewStore } from '../store/view.svelte';
 
@@ -19,28 +19,11 @@
 
 	const vp = getViewportCtx();
 
-	let drag = $state<{
-		id: string;
-		startX: number;
-		startY: number;
-		origPx: number;
-		origPy: number;
-		moved: boolean;
-	} | null>(null);
+	let drag = $state<{ id: string; startX: number; startY: number; origPx: number; origPy: number; moved: boolean } | null>(null);
 	let dragPos = $state<{ px: number; py: number } | null>(null);
 
 	type Edge = 'n' | 'e' | 's' | 'w';
-	let resize = $state<{
-		id: string;
-		edge: Edge;
-		startX: number;
-		startY: number;
-		origPx: number;
-		origPy: number;
-		origPw: number;
-		origPh: number;
-		rotation: number;
-	} | null>(null);
+	let resize = $state<{ id: string; edge: Edge; startX: number; startY: number; origPx: number; origPy: number; origPw: number; origPh: number; rotation: number } | null>(null);
 	let resizeState = $state<{ px: number; py: number; pw: number; ph: number } | null>(null);
 
 	let suppressClick = false;
@@ -54,6 +37,9 @@
 
 	function deskDown(e: PointerEvent, desk: Desk) {
 		if (mode !== 'edit' || tool !== 'select' || !vp) {
+			return;
+		}
+		if (!desk.online) {
 			return;
 		}
 		e.stopPropagation();
@@ -115,19 +101,15 @@
 			return;
 		}
 		const p = vp.toStage(e);
-
 		const θ = (resize.rotation * Math.PI) / 180;
 		const cos = Math.cos(θ);
 		const sin = Math.sin(θ);
-
 		const oldCx = resize.origPx + resize.origPw / 2;
 		const oldCy = resize.origPy + resize.origPh / 2;
-
 		const rx = p.x - oldCx;
 		const ry = p.y - oldCy;
 		const localX = rx * cos + ry * sin;
 		const localY = -rx * sin + ry * cos;
-
 		let newPw = resize.origPw;
 		let newPh = resize.origPh;
 		let newCx = oldCx;
@@ -234,6 +216,15 @@
 		return { x: cx - (h / 2) * sin, y: cy + (h / 2) * cos };
 	}
 
+	function deskFill(desk: Desk): string {
+		if (viewStore.searchQuery.trim()) {
+			return deskMatchesSearch(desk, viewStore.searchQuery)
+				? 'var(--primary)'
+				: 'var(--muted-foreground)';
+		}
+		return deskColor(desk, filter);
+	}
+
 	$effect(() => {
 		return () => {
 			window.removeEventListener('pointermove', onDragMove);
@@ -249,11 +240,66 @@
 	{@const y = dispPy(desk)}
 	{@const w = dispPw(desk)}
 	{@const h = dispPh(desk)}
-	{@const showHandles = mode === 'edit' && tool === 'select' && desk.id === selectedDeskId && !resize}
+	{@const showHandles = mode === 'edit' && tool === 'select' && desk.id === selectedDeskId && desk.online && !resize}
+	{@const chairMaxH = Math.max(0, Math.floor(w / 50))}
+	{@const chairMaxV = Math.max(0, Math.floor(h / 50))}
+	{@const chairs = desk.chairs ?? { n: 1, e: 0, s: 1, w: 0 }}
+	{@const nChairs = Math.min(chairs.n, chairMaxH)}
+	{@const sChairs = Math.min(chairs.s, chairMaxH)}
+	{@const eChairs = Math.min(chairs.e, chairMaxV)}
+	{@const wChairs = Math.min(chairs.w, chairMaxV)}
+	{@const chairR = 17}
+	{@const chairGap = 4}
 	<div
 		class="pointer-events-none absolute"
 		style="left:{x}px;top:{y}px;width:{w}px;height:{h}px;"
 	>
+		{#if desk.online && nChairs + sChairs + eChairs + wChairs > 0}
+			<svg
+				viewBox="0 0 {w} {h}"
+				class="pointer-events-none absolute inset-0 h-full w-full"
+				style="transform: rotate({desk.rotation}deg); transform-origin: center center; overflow: visible;"
+				aria-hidden="true"
+			>
+				{#each Array(nChairs) as _, i (i)}
+					{@const cx = nChairs > 0 ? (w * (i + 0.5)) / nChairs : w / 2}
+					<path
+						d={`M ${cx - chairR} ${-chairGap} A ${chairR} ${chairR} 0 0 1 ${cx + chairR} ${-chairGap} Z`}
+						fill="var(--chart-2)"
+						stroke="var(--background)"
+						stroke-width="1.5"
+					/>
+				{/each}
+				{#each Array(sChairs) as _, i (i)}
+					{@const cx = sChairs > 0 ? (w * (i + 0.5)) / sChairs : w / 2}
+					<path
+						d={`M ${cx - chairR} ${h + chairGap} A ${chairR} ${chairR} 0 0 0 ${cx + chairR} ${h + chairGap} Z`}
+						fill="var(--chart-2)"
+						stroke="var(--background)"
+						stroke-width="1.5"
+					/>
+				{/each}
+				{#each Array(wChairs) as _, i (i)}
+					{@const cy = wChairs > 0 ? (h * (i + 0.5)) / wChairs : h / 2}
+					<path
+						d={`M ${-chairGap} ${cy - chairR} A ${chairR} ${chairR} 0 0 0 ${-chairGap} ${cy + chairR} Z`}
+						fill="var(--chart-2)"
+						stroke="var(--background)"
+						stroke-width="1.5"
+					/>
+				{/each}
+				{#each Array(eChairs) as _, i (i)}
+					{@const cy = eChairs > 0 ? (h * (i + 0.5)) / eChairs : h / 2}
+					<path
+						d={`M ${w + chairGap} ${cy - chairR} A ${chairR} ${chairR} 0 0 1 ${w + chairGap} ${cy + chairR} Z`}
+						fill="var(--chart-2)"
+						stroke="var(--background)"
+						stroke-width="1.5"
+					/>
+				{/each}
+			</svg>
+		{/if}
+
 		<div
 			class="pointer-events-auto h-full w-full"
 			style={`transform: rotate(${desk.rotation}deg); transform-origin: center center; transition: transform 150ms ease;`}
@@ -261,22 +307,30 @@
 			<button
 				type="button"
 				data-interactive
-				class="relative h-full w-full rounded-md border border-black/20 shadow-sm transition-[box-shadow,filter] hover:shadow-md hover:brightness-110
+				class="relative h-full w-full rounded-md border border-black/20 shadow-sm transition-[box-shadow,filter]
+					{mode !== 'mini' ? 'hover:shadow-md hover:brightness-110' : ''}
 					{desk.id === selectedDeskId ? 'ring-2 ring-primary ring-offset-1 ring-offset-background' : ''}
-					{mode === 'edit' && tool === 'select' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}"
-				style={`background:${deskColor(desk, filter)};touch-action:none`}
+					{!desk.online ? 'opacity-40 grayscale' : ''}
+					{mode === 'edit' && tool === 'select' && desk.online ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}"
+				style={`background:${deskFill(desk)};touch-action:none`}
 				onpointerdown={(e) => deskDown(e, desk)}
 				onclick={(e) => deskClick(e, desk)}
-				aria-label={`Desk ${desk.name}`}
+				aria-label={`Desk ${desk.name}${!desk.online ? ' (offline)' : ''}`}
 			></button>
 		</div>
 
 		{#if mode !== 'mini'}
 			<div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center overflow-hidden px-0.5 text-center text-[9px] font-semibold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]">
 				<span class="truncate whitespace-nowrap">{desk.name}</span>
-				{#if filter !== 'occupation'}
+				{#if !desk.online}
+					<span class="truncate whitespace-nowrap text-[8px] uppercase">offline</span>
+				{:else if filter !== 'occupation' && !viewStore.searchQuery.trim()}
 					<span class="truncate whitespace-nowrap font-mono">
 						{scales[filter].format(deskValue(desk, filter))}
+					</span>
+				{:else if viewStore.searchQuery.trim() && desk.occupied_by_user_name}
+					<span class="truncate whitespace-nowrap text-[8px]">
+						{desk.occupied_by_user_name}
 					</span>
 				{/if}
 			</div>

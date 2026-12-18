@@ -6,3 +6,4 @@ export const STAGE_MAX_PX = 12500;
 export const STAGE_SIZE_PX = STAGE_MAX_PX - STAGE_MIN_PX;
 export const ZOOM_MIN = 0.05;
 export const ZOOM_MAX = 4;
+export const POLL_MS = 5000;
