@@ -1,0 +1,5 @@
+- [ ] Connect it up with other services
+    - [ ] User service
+    - [ ] Frontend dashboard
+    - [ ] Desk data ingestion
+    - [ ] Desk profile service

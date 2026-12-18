@@ -1,0 +1,3 @@
+- https://stackoverflow.com/questions/1787939/check-time-difference-in-javascript
+- https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date
+- https://developer.mozilla.org/en-US/docs/Web/API/Window/setInterval

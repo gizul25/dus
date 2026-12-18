@@ -1,0 +1,262 @@
+import json
+import logging
+import uuid
+
+from aiokafka import AIOKafkaConsumer
+from fastapi import (
+    APIRouter,
+    Body,
+    FastAPI,
+    HTTPException,
+    Query,
+    Request,
+    status,
+)
+from fastapi.encoders import jsonable_encoder
+from pydantic import BaseModel, Field
+
+from ..kafka import kafka_consumer_add, kafka_send_event
+from ..task_handler import TaskHandler
+from .height_control import (
+    Desk,
+    DeskNotFoundException,
+    HeightControl,
+    HeightControlIntegration,
+)
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(
+    prefix="/desks",
+    tags=["desks"],
+    # TODO: Reintroduce once supports server auth
+    # dependencies=[Depends(get_current_admin)],
+    responses={404: {"description": "Not found"}},
+)
+
+
+class DeskCreate(BaseModel):
+    name: str = Field(...)
+    desk_rest_id: str = Field(...)
+    min_height_mm: int = Field(...)
+    max_height_mm: int = Field(...)
+    desk_category_id: str = Field(...)
+
+
+class DeskUpdate(BaseModel):
+    name: str
+    desk_rest_id: str
+    min_height_mm: int
+    max_height_mm: int
+    desk_category_id: str
+
+
+class InvalidAPIResponseException(Exception):
+    def __init__(self, res, expected_status_code):
+        super().__init__(
+            f"Invalid API response. Expected {expected_status_code}, received {res.status_code}. URL: {res.url}. Response text: {res.text}"
+        )
+
+
+class UserNotFoundException(Exception):
+    def __init__(self, user_id: str):
+        super().__init__(f"User not found: {user_id}")
+
+
+class HeightControlIntegrationReal(HeightControlIntegration):
+    def __init__(self, app: FastAPI):
+        self.app = app
+
+    async def set_desk_height(self, desk_id: str, desired_desk_height_mm: int):
+        res = await self.app.db_async.desks.find_one({"_id": desk_id}, {"desk_rest_id": 1})
+        desk_rest_id = res["desk_rest_id"]
+
+        res = await self.app.http_client.put(
+            f"{self.app.desk_rest_api_url}/{self.app.desk_rest_api_key}/desks/{desk_rest_id}/state",
+            json={"position_mm": desired_desk_height_mm},
+        )
+        if res.status_code != 200:
+            raise InvalidAPIResponseException(res, 200)
+        logger.debug(f"set_desk_height put: {res}")
+
+    async def send_event(self, topic: str, key: str, value: str):
+        await kafka_send_event(self.app, topic, key, value)
+
+    async def get_desk_profile_height(self, desk_profile_id: str) -> int:
+        profile = await self.app.desk_profile_api.get_any_desk_profile(desk_profile_id)
+        return profile["desk_height_mm"]
+
+
+async def lifespan_start(app: FastAPI):
+    integration = HeightControlIntegrationReal(app)
+    app.height_control = HeightControl(app.db_async, integration)
+    
+    consumer = AIOKafkaConsumer(
+        "websocket_message_received",
+        "desk_data_ingestion_realtime_desk_fetch",
+        group_id="desk",
+        bootstrap_servers="kafka:9092",
+        retry_backoff_ms=1000,
+    )
+    await kafka_consumer_add(app, consumer, on_kafka_event)
+
+
+async def on_kafka_event(
+    app: FastAPI, task_handler: TaskHandler, topic: str, key: bytes, value: bytes
+):
+    match topic:
+        case "desk_data_ingestion_realtime_desk_fetch":
+            desk_id = key.decode("utf-8")
+            realtime_data = json.loads(value.decode("utf-8"))
+
+            new_desk_height_mm = int(realtime_data["desk_height_mm"])
+            task_handler.create_task(
+                app.height_control.on_desk_height_changed(desk_id, new_desk_height_mm)
+            )
+
+
+async def on_manually_changed_desk_height(
+    app: FastAPI, connection_id: str, manually_changed_desk_height: int
+):
+    logger.info(
+        f"on_manually_changed_desk_height: {connection_id}, {manually_changed_desk_height}"
+    )
+    desk = await map_connection_to_desk(app, connection_id)
+
+    await app.height_control.set_desk_desired_height(
+        app, desk, manually_changed_desk_height
+    )
+
+
+async def map_connection_to_desk(app: FastAPI, connection_id: str) -> Desk:
+    res = await app.http_client.get(f"{app.ws_hostname}/{connection_id}")
+    if res.status_code != 200:
+        raise InvalidAPIResponseException(res, 200)
+    websocket_entity = res.json()
+    user_id = websocket_entity["user_id"]
+
+    # TODO: use user service once it's merged to main
+    users = {
+        "test-user": "desk1",
+        "test-user2": "desk2",
+    }
+    if not user_id in users:
+        raise UserNotFoundException(user_id)
+    return users[user_id]
+
+
+@router.get("/", response_model=list[Desk])
+async def get_desks(
+    request: Request,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=100),
+):
+    col = request.app.db_async.desks
+    # TODO: does it need sorting? probably.
+    desks = await col.find(limit=limit, skip=offset).to_list()
+    return desks
+
+
+@router.get("/{id}", response_model=Desk)
+async def get_desk(id: str, request: Request):
+    col = request.app.db_async.desks
+    desk = await col.find_one({"_id": id})
+    if desk is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Desk with ID {id} not found"
+        )
+    return desk
+
+
+@router.post("/", status_code=status.HTTP_201_CREATED, response_model=str)
+async def create_desk(request: Request, desk_create: DeskCreate = Body(...)):
+    col = request.app.db_async.desks
+
+    desk = Desk(
+        _id=str(uuid.uuid4()),
+        name=desk_create.name,
+        desk_rest_id=desk_create.desk_rest_id,
+        min_height_mm=desk_create.min_height_mm,
+        max_height_mm=desk_create.max_height_mm,
+        desk_category_id=desk_create.desk_category_id,
+        desired_desk_height_mm=None,
+        current_desk_profile_id=None,
+        desired_desk_profile_id=None,
+    )
+
+    desk = jsonable_encoder(desk)
+    new_desk = await col.insert_one(desk)
+
+    id = new_desk.inserted_id
+    await kafka_send_event(request.app, "desk_created", id, id)
+
+    return id
+
+
+@router.put("/{id}", response_model=Desk)
+async def update_desk(id: str, request: Request, desk: DeskUpdate = Body(...)):
+    desk = jsonable_encoder(desk)
+    col = request.app.db_async.desks
+
+    # Multiple consecutive DB queries and writes, might have rare race conditions
+    old_desk = await col.find_one({"_id": id})
+    if old_desk is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Desk with ID {id} not found"
+        )
+    await col.update_one({"_id": id}, {"$set": desk})
+
+    existing_desk = await col.find_one({"_id": id})
+    if existing_desk is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Desk with ID {id} not found"
+        )
+
+    await kafka_send_event(
+        request.app,
+        "desk_updated",
+        id,
+        {"old_desk_data": old_desk, "new_desk_data": existing_desk},
+    )
+
+    logger.info(f"existing_desk: {existing_desk}")
+    return existing_desk
+
+
+@router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_desk(id: str, request: Request):
+    col = request.app.db_async.desks
+    delete_result = await col.delete_one({"_id": id})
+
+    if delete_result.deleted_count == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Desk with ID {id} not found"
+        )
+
+    await kafka_send_event(request.app, "desk_deleted", id, id)
+
+
+# TODO: consider if both of these endpoints should use PATCH instead of PUT
+@router.put("/{id}/desired_desk_height", status_code=status.HTTP_204_NO_CONTENT)
+async def set_desired_desk_height(
+    id: str, request: Request, desired_desk_height_mm: int | None = Body(...)
+):
+    try:
+        desk = await request.app.height_control.get_desk(id)
+    except DeskNotFoundException:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Desk with ID {id} not found"
+        )
+
+    await request.app.height_control.set_desk_desired_height(
+        desk, desired_desk_height_mm
+    )
+
+
+@router.put("/{id}/desired_desk_profile", status_code=status.HTTP_204_NO_CONTENT)
+async def set_desired_desk_profile(
+    id: str, request: Request, desired_desk_profile_id: str = Body(...)
+):
+    await request.app.height_control.set_desired_desk_profile(
+        id, desired_desk_profile_id
+    )

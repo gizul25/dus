@@ -1,7 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
-	import type { LayoutProps } from '../$types';
+	import type { LayoutProps } from "./$types";
 
 	let { children }: LayoutProps = $props();
 	let loading = $state(true);
@@ -28,8 +26,4 @@
 	});
 </script>
 
-{#if loading}
-	<p>Authenticating...</p>
-{:else}
-	{@render children()}
-{/if}
+{@render children()}

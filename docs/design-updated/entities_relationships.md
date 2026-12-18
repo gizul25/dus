@@ -75,7 +75,8 @@ Update user is both for admin, which allows to change almost everything. If it i
 
 - ID
 - Name
-- REST API URL
+// TODO: update diagrams
+- Desk REST ID
 - Min height (in mm)
 - Max height (in mm)
 - Desk category ID
@@ -94,12 +95,13 @@ ID:
 
 - Get desks (offset, limit) -> data
 - Get desk (ID) -> data
+// Update docs
 - Get full desk (ID) -> data
 - Create desk (data) -> ID
 - Update desk (ID, data)
 - Delete desk (ID)
 - Set manually changed desk height (ID, manually changed desk height)
-- Set new desk profile (desk profile ID)
+- Set new desk profile (ID, desk profile ID)
 - Set desk profile autocorrection (ID, desk profile autocorrection enabled)
 
 - Get desk returns data without REST API URL. Get full desk returns all data.
@@ -107,6 +109,7 @@ ID:
 
 ### Events
 
+- On desk created (ID)
 - On desk updated (ID, old desk data, new desk data)
 - On desk deleted (ID)
 - On desk profile changed (ID)
@@ -350,8 +353,7 @@ On new environmental data:
 
 ### Data
 
-- ID
-- Desk ID
+- ID (matches desk ID)
 - Next realtime desk fetch timer ID
 - Next periodic desk fetch timer ID
 - Desk last fetched error time (time_s for last error from desk)
@@ -383,6 +385,8 @@ Same reasoning for events as for Pico environmental data.
 
 - ID
 - Desk ID
+// TODO: update diagrams to add property
+- Timestamp
 - Device name
 - Manufacturer
 - Status
