@@ -11,7 +11,7 @@
 
 	onMount(async () => {
 		try {
-			const response = await fetch('/api/user/me', { credentials: 'include' });
+			const response = await fetch('/api/users/me', { credentials: 'include' });
 
 			const data = await response.json();
 

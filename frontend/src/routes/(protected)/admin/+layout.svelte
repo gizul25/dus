@@ -8,7 +8,7 @@
 
     onMount(async () => {
         try {
-            const response = await fetch('/api/user/me', {
+            const response = await fetch('/api/users/me', {
                 credentials: 'include'
             });
 

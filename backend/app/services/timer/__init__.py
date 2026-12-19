@@ -9,6 +9,7 @@ from dateutil.parser import parse as datetime_parse
 from fastapi import (
     APIRouter,
     Body,
+    Depends,
     FastAPI,
     HTTPException,
     Request,
@@ -22,6 +23,7 @@ from ..kafka import (
     kafka_timer_producer_start,
     kafka_timer_producer_stop,
 )
+from ...dependencies import get_service
 from ..task_handler import TaskHandler
 from .timer_instance import TimerInstance
 
@@ -29,7 +31,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(
     prefix="/timer",
     tags=["timer"],
-    # dependencies=[Depends(get_service)],
+    dependencies=[Depends(get_service("timer_service"))],
     responses={404: {"description": "Not found"}},
 )
 

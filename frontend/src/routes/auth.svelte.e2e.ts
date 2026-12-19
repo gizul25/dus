@@ -41,7 +41,7 @@ test('logoutUser', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
     await page.getByRole('button', { name: 'Logout' }).click();
     await expect(page).toHaveURL(`${hostname}/login`);
-    const response = await page.request.get(`${hostname}/api/user/me`);
+    const response = await page.request.get(`${hostname}/api/users/me`);
     expect(response.status()).toBe(401);
 });
 
@@ -62,7 +62,7 @@ test('loginUserAsAdmin', async ({ page }) => {
     await inputCredentialsAndLogin(page, 'user@example.com', 'test123');
     await expect(page).toHaveURL(`${hostname}/login`);
     await expect(page.getByText('Admin access required')).toBeVisible();
-    const response = await page.request.get(`${hostname}/api/user/me`);
+    const response = await page.request.get(`${hostname}/api/users/me`);
     expect(response.status()).toBe(401);
 });
 
@@ -72,7 +72,7 @@ test('unauthenticatedAccess', async ({ page }) => {
     await expect(page.getByText('Authenticating')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'My Page'})).not.toBeVisible();
     await expect(page).toHaveURL(`${hostname}/login`);
-    const response = await page.request.get(`${hostname}/api/user/me`);
+    const response = await page.request.get(`${hostname}/api/users/me`);
     expect(response.status()).toBe(401);    
 });
 

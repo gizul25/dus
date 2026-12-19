@@ -18,8 +18,7 @@ from .api import (
     WebsocketAPI,
 )
 from .desk_reminder import reminder
-from .routers import auth, desk, telemetry, user
-from .routers.admin import users as admin_users
+from .routers import desk, telemetry
 from .services import desk as service_desk
 from .services import (
     desk_data_ingestion,
@@ -30,6 +29,7 @@ from .services import (
     infoboard,
     kafka,
     timer,
+    user
 )
 
 logging.basicConfig(
@@ -114,10 +114,9 @@ def make_app(lifespan):
 
     app.include_router(desk_session.router)
     app.include_router(telemetry.router)
-    app.include_router(user.router)
     app.include_router(desk.router)
-    app.include_router(auth.router)
-    app.include_router(admin_users.router)
+    app.include_router(user.router)
+    app.include_router(user.auth.router)
     app.include_router(infoboard.router)
     app.include_router(timer.router)
     app.include_router(service_desk.router)
@@ -125,7 +124,6 @@ def make_app(lifespan):
     app.include_router(desk_data_ingestion.router)
     app.include_router(desk_issue.router)
     app.include_router(health_reminder.router)
-
     app.include_router(reminder)
 
     @app.get("/")
