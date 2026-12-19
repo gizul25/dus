@@ -60,12 +60,12 @@ workspace "Name" "Description" {
                 }
                 websocket_connection_service = container "WebSocketConnectionService" "Manages persistent WebSocket connections without termination" "Python"
 
-                load_balancer -> websocket_connection_service "Set/get realtime messages" "WSS"
-                load_balancer -> backend_services "Get data and perform actions" "HTTPS"
-                load_balancer -> frontend "Get website assets" "HTTPS"
+                load_balancer -> websocket_connection_service "Set/get realtime messages" "WS"
+                load_balancer -> backend_services "Get data and perform actions" "HTTP"
+                load_balancer -> frontend "Get website assets" "HTTP"
 
                 websocket_connection_service -> backend_services.user_service "Authenticate user"
-                backend_services.office_map_service -> websocket_connection_service "Update office map changes realtime"
+                backend_services.office_map_service -> websocket_connection_service "Update changes in realtime"
                 backend_services.desk_issue_service -> websocket_connection_service "Send notification about issue creation/completion"
                 backend_services.desk_service -> websocket_connection_service "Control/get desk height control and get timeout warning notifications"
                 backend_services.health_reminder_service -> websocket_connection_service "Send health reminders and automatic change warnings"
@@ -82,6 +82,12 @@ workspace "Name" "Description" {
             websocket_connection_service -> mongo_db "Store data" "TCP"
             websocket_connection_service -> apache_kafka "Send/get WebSocket messages" "TCP"
             mqtt_broker -> raspberry_pi_pico "Change Pico status and get data" "TCP TLS"
+            
+            ss.backend_services.frontend_telemetry_service -> web_app "Get error information"
+            ss.backend_services.desk_service -> desk_rest_api "Set desk height"
+            ss.backend_services.desk_data_ingestion_service -> desk_rest_api "Get desk data"
+            ss.backend_services.pico_environmental_data_ingestion_service -> mqtt_broker "Get environmental data"
+            ss.backend_services.pico_peripherals_service -> mqtt_broker "Set LED status"
         }
 
         user -> ss.web_app "Uses" "HTTPS/WSS"
