@@ -52,3 +52,12 @@ export function deskColor(d: Desk, f: FilterKey): string {
 	}
 	return heatColor(deskValue(d, f), scales[f]);
 }
+
+export function deskMatchesSearch(d: Desk, query: string): boolean {
+	const q = query.toLowerCase().trim();
+	if (!q) return true;
+	if (d.name.toLowerCase().includes(q)) return true;
+	if (d.id.toLowerCase().includes(q)) return true;
+	if (d.occupied_by_user_name?.toLowerCase().includes(q)) return true;
+	return false;
+}

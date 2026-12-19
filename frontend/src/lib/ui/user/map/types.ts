@@ -10,6 +10,13 @@ export type FilterKey =
 export type EditTool = 'pan' | 'select';
 export type MapMode = 'mini' | 'view' | 'edit';
 
+export interface Chairs {
+	n: number;
+	e: number;
+	s: number;
+	w: number;
+}
+
 export interface Room {
 	id: string;
 	name: string;
@@ -25,13 +32,18 @@ export interface Desk {
 	pw: number;
 	ph: number;
 	rotation: number;
+	online: boolean;
 	occupied: boolean;
+	occupied_by_user_id: string | null;
+	occupied_by_user_name: string | null;
+	occupied_since: string | null;
 	temperature: number;
 	light: number;
 	humidity: number;
 	errorsWeek: number;
 	warningsWeek: number;
 	usageMinutesWeek: number;
+	chairs: Chairs;
 }
 
 export interface Floor {

@@ -8,6 +8,7 @@ class ViewStore {
 	cellPopup = $state<CellPos | null>(null);
 	floorPopupOpen = $state(false);
 	deskInteracting = $state(false);
+	searchQuery = $state('');
 
 	selectDesk(id: string): void {
 		this.selectedDeskId = this.selectedDeskId === id ? null : id;
@@ -54,6 +55,10 @@ class ViewStore {
 
 	setTool(t: EditTool): void {
 		this.tool = t;
+	}
+
+	setSearchQuery(q: string): void {
+		this.searchQuery = q;
 	}
 }
 
