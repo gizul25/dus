@@ -51,6 +51,22 @@ def load_keys(service_name):
 
     return private_key, public_key
 
+def load_private_key(service_name):
+    private_key_path, _ = get_key_paths(service_name)
+
+    with open(private_key_path, 'rb') as f:
+        private_pem = f.read()
+
+    return serialization.load_pem_private_key(private_pem, password=None)
+
+def load_public_key(service_name):
+    _, public_key_path = get_key_paths(service_name)
+
+    with open(public_key_path, 'rb') as f:
+        public_pem = f.read()
+
+    return serialization.load_pem_public_key(public_pem)
+
 
 if __name__ == '__main__':
     service_name = input("Service name: ")

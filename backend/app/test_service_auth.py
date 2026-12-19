@@ -3,10 +3,10 @@ from tools.generate_service_keys import load_keys
 
 
 
-private_key, public_key = load_keys("user_service")
+private_key, public_key = load_keys("health_reminder_service")
 
 token = create_service_token(
-    issuer="user_service",
+    issuer="health_reminder_service",
     audience="something_service",
     private_key=private_key
 )

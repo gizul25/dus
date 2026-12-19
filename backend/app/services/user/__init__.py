@@ -3,7 +3,7 @@ import uuid
 
 from typing import List, Literal
 from argon2.exceptions import VerifyMismatchError
-from fastapi import APIRouter, Body, Depends, Request, HTTPException, status
+from fastapi import APIRouter, Body, Depends, Request, HTTPException, status, Optional
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
@@ -137,4 +137,4 @@ def delete_user(id: str, request: Request, current_user: dict = Depends(get_curr
 
     if delete_result.deleted_count == 0:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User with ID {id} not found")
-    
+

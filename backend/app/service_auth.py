@@ -37,4 +37,3 @@ def verify_service_token(token: str, public_key, expected_issuer: str, expected_
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid service token"
         )
-

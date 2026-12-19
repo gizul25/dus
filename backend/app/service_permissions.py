@@ -3,7 +3,7 @@ SERVICE_CALLERS = {
         "pico_peripherals_service",
         "health_reminder_service",
         "desk_session_service",
-        "desk_profie_service",
+        "desk_profile_service",
         "web_socket_connection_service",
         "desk_issue_service"
     ],
@@ -34,7 +34,7 @@ SERVICE_CALLERS = {
 
     "desk_issue_service": [
         "office_map_service",
-        "statisics_service"
+        "statistics_service"
     ],
 
     "timer_service": [
@@ -43,5 +43,21 @@ SERVICE_CALLERS = {
         "desk_data_ingestion_service"
     ],
 
-    
+    "desk_data_ingestion_service": [
+        "statistics_service",
+        "office_map_service"
+    ],
+
+    "desk_service": [
+        "desk_session_service",
+        "desk_data_ingestion_service",
+        "pico_environmental_data_ingestion_service",
+        "desk_issue_service"
+    ],
+
+    "pico_environmental_data_ingestion_service": [
+        "statistics_service",
+        "office_map_service"
+    ],
+
 }

@@ -2,12 +2,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 import jwt
+from jwt.exceptions import InvalidTokenError
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, HTTPException, Request, Response, status, Depends
 from pydantic import BaseModel
 
-from ...dependencies import JWT_SECRET, JWT_ALGORITHM
+from ...dependencies import JWT_SECRET, JWT_ALGORITHM, get_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 ph = PasswordHasher()
@@ -17,6 +18,10 @@ class LoginRequest(BaseModel):
     password: str
     remember_me: bool = False
     mode: Literal["user", "admin"] = "user"
+
+class ValidateTokenRequest(BaseModel):
+    token: str
+
 
 def create_token(user_id: str, expiry_time: timedelta, mode: Literal["user", "admin"] = "user"):
     token_payload = {
@@ -61,3 +66,31 @@ def login(credentials: LoginRequest, request: Request, response: Response):
 def logout_user(response: Response):
     response.delete_cookie(key="access_token", path="/", samesite="lax")
     return {"message": "Logout successful"}
+
+
+@router.post("/validate")
+def validate_token(credentials: ValidateTokenRequest, request: Request, service: dict = Depends(get_service("user_service"))):
+    try:
+        payload = jwt.decode(credentials.token, JWT_SECRET, algorithms=[JWT_ALGORITHM], options={"require": ["exp", "sub", "mode"]})
+    except InvalidTokenError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid user token")
+    
+    user_id = payload["sub"]
+    login_mode = payload["mode"]
+
+    if not isinstance(user_id, str) or login_mode not in ("user", "admin"):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid user token")
+
+    user = request.app.db["users"].find_one({"_id": user_id})
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found"
+        )
+        
+    return {
+        "user_id": user_id,
+        "role": user.get("role"),
+        "mode": login_mode
+    }
