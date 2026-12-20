@@ -1,0 +1,90 @@
+regexp=^... (\d| )\d \d\d:\d\d:\d\d(\s[-.\w\d]+?\s)
+colours=green, green, red
+count=once
+======
+# HTTP verbs
+regexp=GET|POST|PUT|DELETE|PATCH|HEAD
+colours=green
+======
+# 2xx status
+regexp=\s\b2\d{2}\b\s
+colours=green
+======
+# 3xx status
+regexp=\s\b3\d{2}\b\s
+colours=yellow
+======
+# 4xx status
+regexp=\s\b4\d{2}\b\s
+colours=red
+======
+# 5xx status
+regexp=\s\b5\d{2}\b\s
+colours=red
+======
+# status deferred
+regexp=status\=deferred|Connection refused
+colours=red
+======
+regexp=\[ERROR\]
+colours=red
+count=more
+======
+regexp=(ERROR|error|Exception|failed)(:)?
+colours=red
+count=more
+======
+regexp=\[INFO\]
+colours=cyan
+count=more
+======
+regexp=INFO(:)?
+colours=cyan
+count=more
+======
+regexp=\[WARN(ING)?\]
+colours=yellow
+count=more
+======
+regexp=WARN(ING)?(:)?
+colours=yellow
+count=more
+======
+regexp=\[(TRACE|DEBUG)\]
+colours="\033[38;5;238m"
+count=more
+======
+regexp=(TRACE|DEBUG)(:)?
+colours="\033[38;5;238m"
+count=more
+======
+regexp=\[notice\]
+colours="\033[38;5;238m"
+count=more
+======
+regexp=^desk-sim-1\s*\|
+colours="\033[38;5;18m"
+======
+regexp=^backend0-1\s*\|
+colours="\033[38;5;184m"
+======
+regexp=^backend1-1\s*\|
+colours="\033[38;5;172m"
+======
+regexp=^database-1\s*\|
+colours="\033[38;5;76m"
+======
+regexp=^kafka-1\s*\|
+colours="\033[38;5;128m"
+======
+regexp=^nginx-1\s*\|
+colours="\033[38;5;210m"
+======
+regexp=^frontend-1\s*\|
+colours="\033[38;5;141m"
+======
+regexp=^ws-1\s*\|
+colours="\033[38;5;20m"
+======
+regexp=exited with code
+colours=red
