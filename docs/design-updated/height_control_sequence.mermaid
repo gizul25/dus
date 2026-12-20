@@ -2,14 +2,14 @@ sequenceDiagram
     Frontend->>WebSocket: Set desired desk height to 1200mm manually
     WebSocket->>Apache Kafka: Push WebSocket message
     Apache Kafka->>DeskService: Poll WebSocket message
-    DeskService->>Desk REST API: Set desk height to 1200mm
-    DeskDataIngestionService->>Desk REST API: Poll desk height
-    DeskDataIngestionService->>Apache Kafka: Push new desk height event message
-    Apache Kafka->>DeskService: On new desk height changed (1100mm)
-    Apache Kafka->>WebSocket: On new desk height changed (1100mm)
+    DeskService->>Desk REST API: Set desired desk height to 1200mm
+    DeskDataIngestionService->>Desk REST API: Poll current desk height
+    DeskDataIngestionService->>Apache Kafka: Push new current desk height event message
+    Apache Kafka->>DeskService: On new current desk height changed (1100mm)
+    Apache Kafka->>WebSocket: On new current desk height changed (1100mm)
     WebSocket->>Frontend: Set current desk height to 1100mm
-    DeskDataIngestionService->>Desk REST API: Poll desk height
-    DeskDataIngestionService->>Apache Kafka: Push new desk height event message
-    Apache Kafka->>DeskService: On new desk height changed (1200mm)
-    Apache Kafka->>WebSocket: On new desk height changed (1200mm)
+    DeskDataIngestionService->>Desk REST API: Poll current desk height
+    DeskDataIngestionService->>Apache Kafka: Push new current desk height event message
+    Apache Kafka->>DeskService: On new current desk height changed (1200mm)
+    Apache Kafka->>WebSocket: On new current desk height changed (1200mm)
     WebSocket->>Frontend: Set current desk height to 1200mm
