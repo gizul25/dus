@@ -1,0 +1,83 @@
+---
+  config:
+    class:
+      hideEmptyMembersBox: true
+      nodeSpacing: 90
+      rankSpacing: 110
+    themeVariables:
+      fontSize: 36
+      strokeWidth: 6
+---
+classDiagram
+    class User {}
+
+    WebSocketConnection --> User
+    class WebSocketConnection {}
+
+    Desk --> DeskProfile
+    Desk --> DeskCategory
+    class Desk {}
+
+    DeskCategory --> DeskProfile
+    class DeskCategory {}
+
+    DeskSession --> User
+    DeskSession --> Desk
+    DeskSession --> Timer
+    class DeskSession {}
+
+    DeskSessionConfig --> DeskSession
+    class DeskSessionConfig {}
+
+    DeskProfile --> User
+    class DeskProfile {}
+
+    HealthReminder --> DeskProfile
+    HealthReminder --> DeskSession
+    HealthReminder --> Timer
+    class HealthReminder {}
+
+    HealthReminderPreferences --> DeskProfile
+    HealthReminderPreferences --> User
+    HealthReminderPreferences --> HealthReminder
+    class HealthReminderPreferences {}
+
+    DeskIssue --> Desk
+    DeskIssue --> User
+    class DeskIssue {}
+
+    PicoEnvironmentalData --> Desk
+    class PicoEnvironmentalData {}
+
+    LastDeskAPIFetch --> Desk
+    LastDeskAPIFetch --> RealtimeDeskAPIData
+    LastDeskAPIFetch --> PeriodicDeskAPIData
+    LastDeskAPIFetch --> Timer
+    class LastDeskAPIFetch {}
+
+    RealtimeDeskAPIData --> Desk
+    class RealtimeDeskAPIData {}
+
+    PeriodicDeskAPIData --> Desk
+    class PeriodicDeskAPIData {}
+
+    class FrontendTelemetry {}
+
+    class Timer {}
+
+    Statistics --> RealtimeDeskAPIData
+    Statistics --> DeskSession
+    Statistics --> PicoEnvironmentalData
+    Statistics --> DeskIssue
+    class Statistics {}
+
+    OfficeMap --> Desk
+    OfficeMap --> DeskSession
+    OfficeMap --> PicoEnvironmentalData
+    OfficeMap --> DeskIssue
+    class OfficeMap {}
+
+    PicoPeripherals --> DeskSession
+    PicoPeripherals --> HealthReminder
+    class PicoPeripherals {}
+
