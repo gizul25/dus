@@ -11,16 +11,16 @@ flowchart TD
     ContinueDeskUsage{Continue using the desk?}
     ContinueAppUsage{Continue using the application?}
 
-    Start-->|Application opened|LogInAsUser
-    LogInAsUser-->|Logged in|ChooseNextAction
-    InspectMap-->|Use desk|CheckIn
+    Start-->LogInAsUser
+    LogInAsUser-->ChooseNextAction
+    InspectMap-->CheckIn
     ChooseNextAction-->|Use desk|CheckIn
     ChooseNextAction-->|Check desks|InspectMap
-    CheckIn-->|Change desk height|SetDesiredDeskHeight
+    CheckIn-->SetDesiredDeskHeight
     SetDesiredDeskHeight-->ContinueDeskUsage
     ContinueDeskUsage-->|Yes|SetDesiredDeskHeight
     ContinueDeskUsage-->|No|CheckOut
     CheckOut-->ContinueAppUsage
     ContinueAppUsage-->|Yes|CheckIn
     ContinueAppUsage-->|No|CloseTab
-    CloseTab-->|Leave application|Stop
+    CloseTab-->Stop
