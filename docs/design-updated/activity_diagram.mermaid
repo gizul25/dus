@@ -7,22 +7,20 @@ flowchart TD
     ChooseNextAction{Choose next action}
     CheckIn(Check into a desk)
     InspectMap(Inspect map)
-    ViewStatistics(View statistics)
-    StartTimer(Start health timer)
-    StopTimer(Stop health timer)
     SetDesiredDeskHeight(Set desired desk height)
+    ContinueDeskUsage{Continue using the desk?}
+    ContinueAppUsage{Continue using the application?}
 
     Start-->|Application opened|LogInAsUser
     LogInAsUser-->|Logged in|ChooseNextAction
-    InspectMap-->|Continue|ChooseNextAction
+    InspectMap-->|Use desk|CheckIn
     ChooseNextAction-->|Use desk|CheckIn
     ChooseNextAction-->|Check desks|InspectMap
-    ChooseNextAction-->|Analyze habits|ViewStatistics
-    InspectMap-->ChooseNextAction
-    ChooseNextAction-->|Link text|CloseTab
-    CheckIn-->|Start health timer|StartTimer
-    CheckIn-->|Leave desk|CheckOut
     CheckIn-->|Change desk height|SetDesiredDeskHeight
-    CheckOut-->|Continue|ChooseNextAction
-    StartTimer-->|Timer stopped|StopTimer
+    SetDesiredDeskHeight-->ContinueDeskUsage
+    ContinueDeskUsage-->|Yes|SetDesiredDeskHeight
+    ContinueDeskUsage-->|No|CheckOut
+    CheckOut-->ContinueAppUsage
+    ContinueAppUsage-->|Yes|CheckIn
+    ContinueAppUsage-->|No|CloseTab
     CloseTab-->|Leave application|Stop
