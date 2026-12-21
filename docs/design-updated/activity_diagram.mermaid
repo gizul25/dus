@@ -1,0 +1,28 @@
+flowchart TD
+    Start@{ shape: circle, label: "Start" }
+    Stop@{ shape: dbl-circ, label: "Stop" }
+    LogInAsUser(Login as a user)
+    CheckOut(Check-out from a desk)
+    CloseTab(Close website tab)
+    ChooseNextAction{Choose next action}
+    CheckIn(Check into a desk)
+    InspectMap(Inspect map)
+    ViewStatistics(View statistics)
+    StartTimer(Start health timer)
+    StopTimer(Stop health timer)
+    SetDesiredDeskHeight(Set desired desk height)
+
+    Start-->|Application opened|LogInAsUser
+    LogInAsUser-->|Logged in|ChooseNextAction
+    InspectMap-->|Continue|ChooseNextAction
+    ChooseNextAction-->|Use desk|CheckIn
+    ChooseNextAction-->|Check desks|InspectMap
+    ChooseNextAction-->|Analyze habits|ViewStatistics
+    InspectMap-->ChooseNextAction
+    ChooseNextAction-->|Link text|CloseTab
+    CheckIn-->|Start health timer|StartTimer
+    CheckIn-->|Leave desk|CheckOut
+    CheckIn-->|Change desk height|SetDesiredDeskHeight
+    CheckOut-->|Continue|ChooseNextAction
+    StartTimer-->|Timer stopped|StopTimer
+    CloseTab-->|Leave application|Stop
