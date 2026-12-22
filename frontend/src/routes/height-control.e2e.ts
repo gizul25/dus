@@ -1,90 +1,78 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
-
-type DeskProfile = {
-	seated_max_height_cm: number;
-	standing_min_height_cm: number;
-};
-
-type HeightReading = {
-	height_cm: number;
-	recorded_at: string;
-};
-
-type DeskStatus = {
-	height_cm: number | null;
-	last_reading_at: string | null;
-};
+import { expect, test, type Page } from '@playwright/test';
 
 const hostname = (process.env.PLAYWRIGHT_BASE_URL ?? 'http://nginx:8080').replace(/\/$/, '');
-const deskApi = `${hostname}/api/desk`;
 
-async function login(request: APIRequestContext) {
-	const response = await request.post(`${hostname}/api/auth/login`, {
-		data: {
-			email: 'user@example.com',
-			password: 'test123',
-			mode: 'user'
-		}
-	});
-	expect(response.status()).toBe(200);
+async function login(page: Page) {
+	await page.goto(`${hostname}/login`);
+	await expect(page.getByRole('textbox', { name: 'Email' })).toBeVisible();
+	await page.getByRole('textbox', { name: 'Email' }).fill('user@example.com');
+	await page.getByRole('textbox', { name: 'Password' }).fill('test123');
+
+	const sessionResponse = page.waitForResponse((response) =>
+		response.url().includes('/api/desk-sessions/user/')
+	);
+	await page.getByRole('button', { name: 'Log In' }).click();
+	await sessionResponse;
+
+	await expect(page).toHaveURL(`${hostname}/dashboard`);
+	await expect(page.getByText('My Session')).toBeVisible();
 }
 
-test('heightReadingUpdatesDeskStatusAndMeasurementHistory', async ({ request }) => {
-	await login(request);
+async function ensureCheckedIn(page: Page) {
+	const noActiveSession = page.getByText('No active session');
+	if (await noActiveSession.isVisible()) {
+		await page.getByRole('button', { name: 'Check in', exact: true }).click();
 
-	const profileResponse = await request.get(`${deskApi}/profile`);
-	expect(profileResponse.status()).toBe(200);
-	const profile: DeskProfile = await profileResponse.json();
-
-	const historyResponse = await request.get(`${deskApi}/measurements?limit=1`);
-	expect(historyResponse.status()).toBe(200);
-	const history: HeightReading[] = await historyResponse.json();
-	const latestTimestamp = history[0] ? Date.parse(history[0].recorded_at) : 0;
-	const recordedAt = new Date(Math.max(Date.now(), latestTimestamp) + 1000);
-	const height = (profile.seated_max_height_cm + profile.standing_min_height_cm) / 2;
-
-	const readingResponse = await request.post(`${deskApi}/readings`, {
-		data: {
-			height_cm: height,
-			recorded_at: recordedAt.toISOString()
-		}
-	});
-
-	expect(readingResponse.status()).toBe(200);
-	const readingStatus: DeskStatus = await readingResponse.json();
-	expect(readingStatus.height_cm).toBe(height);
-	if (readingStatus.last_reading_at === null) {
-		throw new Error('The desk status did not include the recorded reading timestamp.');
+		const dialog = page.getByRole('dialog');
+		await expect(dialog).toBeVisible();
+		const checkInButton = dialog.getByRole('button', { name: 'Check in', exact: true }).first();
+		await expect(checkInButton).toBeVisible();
+		await checkInButton.click();
 	}
-	expect(Date.parse(readingStatus.last_reading_at)).toBe(recordedAt.getTime());
 
-	const statusResponse = await request.get(`${deskApi}/status`);
-	expect(statusResponse.status()).toBe(200);
-	const status: DeskStatus = await statusResponse.json();
-	expect(status.height_cm).toBe(height);
+	await expect(page.getByText('Checked in at')).toBeVisible();
+}
 
-	const latestResponse = await request.get(`${deskApi}/measurements?limit=1`);
-	expect(latestResponse.status()).toBe(200);
-	const latest: HeightReading[] = await latestResponse.json();
-	expect(latest).toHaveLength(1);
-	expect(latest[0].height_cm).toBe(height);
-	expect(Date.parse(latest[0].recorded_at)).toBe(recordedAt.getTime());
-});
+test('heightControlUpdatesTargetHeightFromSlider', async ({ page }) => {
+	await login(page);
+	await ensureCheckedIn(page);
 
-test('invalidHeightIsRejectedWithoutChangingTheLatestMeasurement', async ({ request }) => {
-	await login(request);
+	const heightControlCard = page.locator('[data-slot="card"]').filter({ hasText: 'Desk Height' });
+	await expect(heightControlCard).toBeVisible();
 
-	const beforeResponse = await request.get(`${deskApi}/measurements?limit=1`);
-	expect(beforeResponse.status()).toBe(200);
-	const before: HeightReading[] = await beforeResponse.json();
+	const targetValue = heightControlCard
+		.getByText('Target', { exact: true })
+		.locator('..')
+		.locator('p')
+		.nth(1);
+	await expect(targetValue).toContainText(' cm');
 
-	const invalidResponse = await request.post(`${deskApi}/readings`, {
-		data: { height_cm: 0 }
-	});
-	expect(invalidResponse.status()).toBe(422);
+	const initialTargetText = await targetValue.textContent();
+	expect(initialTargetText).not.toBeNull();
+	const initialTarget = Number(initialTargetText!.replace(' cm', ''));
 
-	const afterResponse = await request.get(`${deskApi}/measurements?limit=1`);
-	expect(afterResponse.status()).toBe(200);
-	const after: HeightReading[] = await afterResponse.json();
-	expect(after).toEqual(before);
+	const slider = heightControlCard.getByRole('slider');
+	await expect(slider).toBeVisible();
+	const maximumTarget = Number(await slider.getAttribute('aria-valuemax'));
+	const key = initialTarget < maximumTarget ? 'ArrowRight' : 'ArrowLeft';
+
+	await slider.press(key);
+	await expect(targetValue).not.toHaveText(initialTargetText!);
+
+	const updatedTargetText = await targetValue.textContent();
+	expect(updatedTargetText).not.toBeNull();
+	const updatedTarget = Number(updatedTargetText!.replace(' cm', ''));
+	expect(updatedTarget).toBeGreaterThan(0);
+
+	const setHeightResponse = page.waitForResponse(
+		(response) =>
+			response.url().includes('/api/desks/') &&
+			response.url().endsWith('/desired_desk_height') &&
+			response.request().method() === 'PUT'
+	);
+	await heightControlCard.getByRole('button', { name: 'Set Height' }).click();
+	const response = await setHeightResponse;
+
+	expect(response.status()).toBe(204);
+	expect(response.request().postData()).toBe(String(updatedTarget * 10));
 });
