@@ -1,14 +1,5 @@
 flowchart TD
-    Authentication --> User
     Authentication --> Admin
-    User --> Dashboard
-    Dashboard --> DeskSessionWidget
-    Dashboard --> CurrentProfileWidget
-    Dashboard --> HealthyHabitsWidget
-    Dashboard --> MinimapWidget
-    User --> StatisticsPage
-    User --> DeskIssuesPage
-    User --> OfficeMapPage
     Admin --> AdminInterface
     AdminInterface --> UsersTab
     AdminInterface --> DesksTab
