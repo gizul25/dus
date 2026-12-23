@@ -90,11 +90,17 @@ async def create_desk_profile(
     profile: DeskProfileCreate,
     current_user: dict = Depends(get_current_user),
 ):
+    return await _create_desk_profile(request, profile, current_user["_id"])
+
+
+async def _create_desk_profile(
+    request: Request, profile: DeskProfileCreate, user_id: str
+):
     col = request.app.db_async.desk_profiles
 
     document = {
         "_id": str(uuid.uuid4()),
-        "user_id": current_user["_id"],
+        "user_id": user_id,
         "is_default": profile.is_default,
         "name": profile.name,
         "desk_height_mm": profile.desk_height_mm,
@@ -106,6 +112,16 @@ async def create_desk_profile(
     )
 
     return document["_id"]
+
+
+# TODO: service authentication
+@router.post("/user/{user_id}", status_code=201, response_model=str)
+async def create_user_desk_profile(
+    user_id: str,
+    request: Request,
+    profile: DeskProfileCreate,
+):
+    return await _create_desk_profile(request, profile, user_id)
 
 
 @router.put("/{profile_id}", response_model=DeskProfile)

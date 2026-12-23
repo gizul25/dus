@@ -128,6 +128,7 @@ async def lifespan_start(app: FastAPI):
     consumer = AIOKafkaConsumer(
         "desk_session_started",
         "timer_triggered",
+        "user_created",
         group_id="health_reminder",
         bootstrap_servers="kafka:9092",
         retry_backoff_ms=1000,
@@ -159,6 +160,9 @@ async def on_kafka_event(
                 task_handler.create_task(
                     on_automatic_warning_timer_triggered(app, reminder)
                 )
+        case "user_created":
+            user_id = value.decode("utf-8")
+            task_handler.create_task(setup_user(app, user_id))
 
 
 @router.get(
@@ -176,22 +180,15 @@ async def list_all_health_reminder_preferences(
 async def get_user_health_reminder_preferences(
     request: Request, current_user: dict = Depends(get_current_user)
 ):
-    user_id = current_user["_id"]
-    default_preferences = HealthReminderPreferences(
-        _id="0",  # will be filled in later
-        user_id=user_id,
-        sit_duration=DEFAULT_SIT_DURATION_MIN,
-        stand_duration=DEFAULT_STAND_DURATION_MIN,
-        warning_duration_s=DEFAULT_WARNING_DURATION_S,
-    )
-    preferences = await db_get_user_health_preferences_or_default(
-        request.app.db_async, user_id, default_preferences
-    )
-    return preferences
+    return await _get_health_reminder_preferences(request.app, current_user["_id"])
 
 
 @router.get("/preferences/{user_id}", response_model=HealthReminderPreferences)
 async def get_health_reminder_preferences(user_id: str, request: Request):
+    return await _get_health_reminder_preferences(request.app, user_id)
+
+
+async def _get_health_reminder_preferences(app: FastAPI, user_id: str):
     default_preferences = HealthReminderPreferences(
         _id="0",  # will be filled in later
         user_id=user_id,
@@ -200,7 +197,7 @@ async def get_health_reminder_preferences(user_id: str, request: Request):
         warning_duration_s=DEFAULT_WARNING_DURATION_S,
     )
     preferences = await db_get_user_health_preferences_or_default(
-        request.app.db_async, user_id, default_preferences
+        app.db_async, user_id, default_preferences
     )
     return preferences
 
@@ -226,16 +223,22 @@ async def update_health_reminder_preferences_service(
     request: Request,
     profile: HealthReminderPreferencesUpdateService,
 ):
+    return await _update_health_reminder_preferences(request.app, profile, user_id)
+
+
+async def _update_health_reminder_preferences(
+    app: FastAPI, profile: HealthReminderPreferencesUpdateService, user_id: str
+):
     if profile.main_sitting_profile_id is None:
         raise HTTPException(status_code=404, detail="Sitting profile not found")
     if profile.main_standing_profile_id is None:
         raise HTTPException(status_code=404, detail="Standing profile not found")
 
     sitting_profile_height = await get_profile_height(
-        request.app, user_id, profile.main_sitting_profile_id
+        app, user_id, profile.main_sitting_profile_id
     )
     standing_profile_height = await get_profile_height(
-        request.app, user_id, profile.main_standing_profile_id
+        app, user_id, profile.main_standing_profile_id
     )
     if sitting_profile_height is None:
         raise HTTPException(status_code=404, detail="Sitting profile not found")
@@ -251,7 +254,7 @@ async def update_health_reminder_preferences_service(
     middle_height = (sitting_profile_height + standing_profile_height) // 2
 
     return await db_update_user_health_preferences_service(
-        request.app.db_async, user_id, profile, middle_height
+        app.db_async, user_id, profile, middle_height
     )
 
 
@@ -541,6 +544,49 @@ async def on_health_reminder_paused(app: FastAPI, reminder_id: str, is_paused: b
         )
 
         await db_set_timers(app.db_async, reminder)
+
+
+async def setup_user(app: FastAPI, user_id: str):
+    logger.info(f"setup_user {user_id}")
+
+    # Health reminder services depend heavily on profiles, and they must be created prior. Due to this ordering dependency
+    # create profiles here too.
+    standing_profile_id = await app.desk_profile_api.create_user_desk_profile(
+        {
+            "name": "Standing",
+            "desk_height_mm": 1050,
+            "is_default": True,
+        },
+        user_id,
+    )
+    sitting_profile_id = await app.desk_profile_api.create_user_desk_profile(
+        {
+            "name": "Sitting",
+            "desk_height_mm": 680,
+            "is_default": True,
+        },
+        user_id,
+    )
+    await app.desk_profile_api.create_user_desk_profile(
+        {
+            "name": "Reading",
+            "desk_height_mm": 720,
+        },
+        user_id,
+    )
+    await app.desk_profile_api.create_user_desk_profile(
+        {
+            "name": "Meeting",
+            "desk_height_mm": 800,
+        },
+        user_id,
+    )
+
+    preferences = await _get_health_reminder_preferences(app, user_id)
+    preferences.main_sitting_profile_id = sitting_profile_id
+    preferences.main_standing_profile_id = standing_profile_id
+    await _update_health_reminder_preferences(app, preferences, user_id)
+    logger.info(f"user setup complete for {user_id}")
 
 
 async def _delete_timers(app: FastAPI, reminder: HealthReminder):
