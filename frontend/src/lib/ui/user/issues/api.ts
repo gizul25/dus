@@ -19,7 +19,7 @@ function mapIssue(raw: any): Issue {
 
 //real api
 
-/*class ApiError extends Error {
+class ApiError extends Error {
 	status: number;
 	constructor(message: string, status: number) {
 		super(message);
@@ -82,11 +82,11 @@ export const issueApi = {
 		);
 		return mapIssue(raw);
 	}
-}; */
+};
 
 // Mock data for testing
 
-const MOCK_USERS: Record<string, { first_name: string; last_name: string }> = {
+/*const MOCK_USERS: Record<string, { first_name: string; last_name: string }> = {
 	'test-user':  { first_name: 'Testing', last_name: 'User' },
 	'admin-user': { first_name: 'Admino',  last_name: 'Pro'  },
 	'jane-doe':   { first_name: 'Jane',    last_name: 'Doe'  }
@@ -250,4 +250,4 @@ export const MOCK_CURRENT_USER = {
  	role: 'user' as const,
  	first_name: 'Testing',
  	last_name: 'User'
-};
+  };*/
